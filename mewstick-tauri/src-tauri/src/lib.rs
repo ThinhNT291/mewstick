@@ -27,6 +27,40 @@ fn save_data(app: AppHandle, json: String) -> Result<(), String> {
     fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
+/// Popup "Thêm nhanh": cửa sổ nhỏ không viền ở góc phải dưới, tự ẩn khi mất focus (phần ẩn do giao diện xử lý).
+#[cfg(desktop)]
+#[tauri::command]
+fn open_quick(app: AppHandle) -> Result<(), String> {
+    use tauri::{PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+
+    if let Some(w) = app.get_webview_window("quick") {
+        w.show().map_err(|e| e.to_string())?;
+        w.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    let (w, h) = (380.0, 60.0);
+    let win = WebviewWindowBuilder::new(&app, "quick", WebviewUrl::App("index.html?quick=1".into()))
+        .title("Thêm nhanh")
+        .inner_size(w, h)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    if let Ok(Some(mon)) = win.primary_monitor() {
+        let sf = mon.scale_factor();
+        let pos = mon.position();
+        let size = mon.size();
+        let x = pos.x + size.width as i32 - ((w + 16.0) * sf) as i32;
+        let y = pos.y + size.height as i32 - ((h + 72.0) * sf) as i32; // chừa chỗ cho thanh taskbar
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+    }
+    let _ = win.set_focus();
+    Ok(())
+}
+
 #[cfg(desktop)]
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -38,22 +72,29 @@ fn show_main(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![load_data, save_data]);
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_notification::init());
+
+    #[cfg(desktop)]
+    {
+        builder = builder.invoke_handler(tauri::generate_handler![load_data, save_data, open_quick]);
+    }
+    #[cfg(not(desktop))]
+    {
+        builder = builder.invoke_handler(tauri::generate_handler![load_data, save_data]);
+    }
 
     #[cfg(desktop)]
     {
         use tauri::{
             menu::{Menu, MenuItem},
             tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-            Emitter, WindowEvent,
+            WindowEvent,
         };
 
         builder = builder
             // Mở lần hai thì đưa cửa sổ đang chạy lên thay vì mở bản thứ hai.
             .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
-            .plugin(tauri_plugin_window_state::Builder::default().build())
+            .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["quick"]).build())
             .plugin(tauri_plugin_global_shortcut::Builder::new().build())
             .plugin(tauri_plugin_autostart::init(
                 tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -62,8 +103,10 @@ pub fn run() {
             // Bấm đóng = ẩn xuống khay (thoát hẳn bằng menu khay).
             .on_window_event(|window, event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = window.hide();
+                    if window.label() == "main" {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
                 }
             })
             .setup(|app| {
@@ -81,8 +124,7 @@ pub fn run() {
                         "quit" => app.exit(0),
                         "show" => show_main(app),
                         "quick-add" => {
-                            show_main(app);
-                            let _ = app.emit("tray", "quick-add");
+                            let _ = open_quick(app.clone());
                         }
                         _ => {}
                     })

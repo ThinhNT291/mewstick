@@ -8,12 +8,12 @@
 - Nhập tasks.json của bản WPF với dữ liệu thật.
 
 ## Việc kế tiếp (Windows)
-- [ ] Popup "Thêm nhanh" riêng (cửa sổ nhỏ góc phải dưới) thay vì mở cả app — hiện Ctrl+Alt+N chỉ đưa app lên và trỏ vào ô nhập.
+- [x] Popup "Thêm nhanh" riêng (đã làm, chưa test trên Windows: vị trí góc phải dưới có tính chừa taskbar xấp xỉ 72px, popup theo sáng/tối của hệ thống chứ không theo cài đặt app).
 - [x] Font Inter (gói cục bộ qua @fontsource-variable/inter, có subset tiếng Việt) – đã làm.
 - [ ] Icon app chất lượng cao (nguồn hiện chỉ 32×32 phóng to → mờ). Thay `docs/app-icon-source.png` rồi `npx tauri icon`.
 - [ ] Icon tray tối/sáng theo theme hệ thống.
 - [ ] Kéo task giữa các group qua dòng member hiện giữ nguyên vị trí theo ưu tiên (không sắp xếp tay trong group) — giống bản WPF.
-- [ ] CI (GitHub Actions) build NSIS cho Windows.
+- [x] CI GitHub Actions build NSIS cho Windows (`.github/workflows/mewstick-tauri.yml`): tải file .exe ở tab Actions → run → Artifacts.
 
 ## Android (sau khi Windows ổn)
 - [ ] `npx tauri android init`, thêm capability riêng cho mobile (không có global-shortcut/autostart).

@@ -22,3 +22,8 @@
 ## Dữ liệu
 - Bản WPF dùng khoá PascalCase và `CreatedAt` có thể kèm múi giờ/phần lẻ giây → `importLegacy` chuẩn hoá về `YYYY-MM-DDTHH:mm:ss`.
 - Task đã xoá mềm vẫn nằm trong file (thống kê & khôi phục); xoá vĩnh viễn mới thực sự bỏ.
+
+## Nhiều cửa sổ
+- Chỉ **một** cửa sổ được ghi `tasks.json`; cửa sổ phụ gửi sự kiện (`emit`) cho cửa sổ chính. Hai webview cùng ghi file sẽ đè dữ liệu nhau.
+- Cửa sổ phụ tạo từ Rust (`WebviewWindowBuilder`) phải có tên trong `capabilities.windows`. Loại cửa sổ phụ khỏi `window-state` (`with_denylist`) và đừng chặn đóng nó (chỉ `prevent_close` cho cửa sổ `main`).
+- Popup tự ẩn khi mất focus: lắng nghe `onFocusChanged`.

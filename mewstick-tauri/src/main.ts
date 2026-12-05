@@ -5,6 +5,12 @@ import * as platform from "./platform";
 import { App } from "./ui/app";
 
 async function boot(): Promise<void> {
+  if (new URLSearchParams(location.search).has("quick")) {
+    // Cửa sổ popup Thêm nhanh: chỉ có một ô nhập, theo giao diện sáng/tối của hệ thống.
+    document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    await platform.runQuickWindow();
+    return;
+  }
   const data = await platform.loadData();
   const store = new Store(data);
   if (!data) store.settings.dark = matchMedia("(prefers-color-scheme: dark)").matches; // lần đầu: theo hệ thống
@@ -31,12 +37,12 @@ async function boot(): Promise<void> {
   check();
 
   void platform.registerShortcuts({
-    quickAdd: async () => { await platform.showWindow(); app.focusComposer(); },
+    quickAdd: () => void platform.openQuick(),
     toggleWindow: () => void platform.toggleWindow(),
     togglePin: () => void app.setPinned(!store.settings.pinned),
   }).then((r) => { if (r) app.setPinHotkey(r.pin); });
 
-  void platform.onTrayEvent((name) => { if (name === "quick-add") app.focusComposer(); });
+  void platform.onQuickTask((text) => store.addFromText(text));
 }
 
 void boot();

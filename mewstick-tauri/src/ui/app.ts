@@ -385,7 +385,7 @@ export class App {
         <div class="setrow"><div class="grow">Ghim luôn trên cùng<small>Cửa sổ luôn nằm trên các ứng dụng khác</small></div>${sw("s-pin", s.pinned)}</div>
         <div class="setrow"><div class="grow">Khởi động cùng Windows</div>${sw("s-auto", s.autostart)}</div>
         <div class="pagehead" style="margin-top:18px">Phím tắt</div>
-        <div class="keys"><span class="chip code">Ctrl+Alt+N</span><span>Thêm nhanh (mở app, trỏ vào ô nhập)</span>
+        <div class="keys"><span class="chip code">Ctrl+Alt+N</span><span>Thêm nhanh (popup góc phải dưới)</span>
           <span class="chip code">Ctrl+Alt+M</span><span>Bật/tắt cửa sổ chính</span>
           <span class="chip code">${esc(this.pinHotkey)}</span><span>Ghim / bỏ ghim luôn trên cùng</span></div>
       </div>

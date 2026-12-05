@@ -11,3 +11,5 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 
 ## 2.0.0-alpha.2
 - Đổi font sang Inter, đóng gói cục bộ (chạy offline, hỗ trợ tiếng Việt).
+- Popup Thêm nhanh: Ctrl+Alt+N / menu khay mở cửa sổ nhỏ không viền; Enter gửi sự kiện `quick-add-task` về cửa sổ chính (chỉ cửa sổ chính ghi file), Esc hoặc mất focus thì ẩn.
+- CI: workflow build bộ cài Windows, chạy test + contrast, đính kèm .exe.

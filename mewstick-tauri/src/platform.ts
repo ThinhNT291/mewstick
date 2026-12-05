@@ -107,10 +107,37 @@ export async function registerShortcuts(h: ShortcutHandlers): Promise<{ pin: str
   }
 }
 
-export async function onTrayEvent(handler: (name: string) => void): Promise<void> {
+/** Mở popup Thêm nhanh (cửa sổ riêng). */
+export async function openQuick(): Promise<void> {
+  try { await invoke("open_quick"); } catch (e) { console.warn("openQuick", e); }
+}
+
+/** Cửa sổ chính nhận task từ popup Thêm nhanh (hai cửa sổ không ghi file cùng lúc: chỉ cửa sổ chính ghi). */
+export async function onQuickTask(handler: (text: string) => void): Promise<void> {
   if (!isTauri()) return;
   try {
     const { listen } = await import("@tauri-apps/api/event");
-    await listen<string>("tray", (e) => handler(e.payload));
-  } catch { /* không có tray (Android) */ }
+    await listen<string>("quick-add-task", (e) => handler(e.payload));
+  } catch (e) { console.warn("onQuickTask", e); }
+}
+
+/** Giao diện của popup Thêm nhanh. */
+export async function runQuickWindow(): Promise<void> {
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  const { emit } = await import("@tauri-apps/api/event");
+  const win = getCurrentWindow();
+  document.body.classList.add("quick");
+  document.getElementById("app")!.innerHTML =
+    `<div class="quickbox"><input id="q" placeholder="Thêm nhanh: Họp nhóm -gq -14:30 -25/12" autocomplete="off" /></div>`;
+  const input = document.getElementById("q") as HTMLInputElement;
+  const close = async () => { input.value = ""; await win.hide(); };
+  input.addEventListener("keydown", async (e) => {
+    if (e.key === "Escape") { await close(); return; }
+    if (e.key !== "Enter" || !input.value.trim()) return;
+    await emit("quick-add-task", input.value);
+    await close();
+  });
+  // Hiện lên thì trỏ vào ô nhập; mất focus thì ẩn.
+  await win.onFocusChanged(({ payload: focused }) => { if (focused) input.focus(); else void win.hide(); });
+  input.focus();
 }
