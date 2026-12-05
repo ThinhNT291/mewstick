@@ -109,7 +109,7 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .row.p1 { --c: var(--p1); } .row.p2 { --c: var(--p2); } .row.p3 { --c: var(--p3); } .row.p4 { --c: var(--p4); }
 /* Dòng chưa đặt ưu tiên: bảy sắc cầu vồng lần lượt theo dòng, màu đầu là xanh navy (hue trong app.ts: RAINBOW). */
 .row.rainbow { background: hsl(var(--h) 72% 94%); border-left-color: hsl(var(--h) 60% 42%); }
-:root[data-theme="dark"] .row.rainbow { background: hsl(var(--h) 36% 21%); border-left-color: hsl(var(--h) 52% 56%); }
+:root[data-theme="dark"] .row.rainbow { background: hsl(var(--h) 36% calc(18% + var(--k, 0) * 1.7%)); border-left-color: hsl(var(--h) 52% 56%); }
 .row.member { margin-left: 14px; }
 .row.done .content { text-decoration: line-through; color: var(--muted); }
 .row.done { opacity: .78; }

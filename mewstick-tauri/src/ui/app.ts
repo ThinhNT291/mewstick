@@ -285,7 +285,7 @@ export class App {
       const due = t.dueAt ? fromLocalIso(t.dueAt) : null;
       const late = due && !t.isDone && due < new Date();
       // Task chưa đặt ưu tiên: mỗi dòng lệch 18° hue so với dòng trước (như bản WPF) cho dải màu chuyển dần.
-      if (!t.quadrant) el.style.setProperty("--h", String(rainbowHue(index)));
+      if (!t.quadrant) { el.style.setProperty("--h", String(rainbowHue(index))); el.style.setProperty("--k", String(index % RAINBOW.length)); }
       el.className = `row task${q}${!t.quadrant ? " rainbow" : ""}${t.groupId ? " member" : ""}${t.isDone ? " done" : ""}${isDragging ? " dragging" : ""}`;
       el.innerHTML = `<button class="check" data-act="done" role="checkbox" aria-checked="${t.isDone}" aria-label="Hoàn thành">${icon("check")}</button>
         ${content}
