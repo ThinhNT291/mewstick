@@ -28,3 +28,7 @@
 - [ ] Chọn hẹn "tuần sau", "cuối tuần"; lặp lại công việc (hàng ngày/tuần).
 - [ ] Tìm kiếm trong trang "Đã xóa".
 - [ ] Phím tắt Delete/Space khi chọn dòng (cần khái niệm chọn dòng bằng bàn phím).
+
+## Ý tưởng, ưu tiên thấp (không cần thiết, chỉ làm nếu rảnh)
+- [ ] Kéo thả link / ảnh / thư mục / file vào để thành việc kèm đính kèm. Thiết kế đã bàn: link lưu URL (dán `Ctrl+V` hoặc gõ vào ô nhập là chính; kéo từ trình duyệt chưa chắc dùng được trên Windows vì kéo thả native và HTML5 loại trừ nhau), thư mục/file lưu đường dẫn, ảnh copy vào thư mục dữ liệu của app; thả vào ô nhập = việc mới, thả lên dòng = đính kèm, thả lên group = việc mới trong group; không gọi mạng lấy tiêu đề trang trừ khi bật trong Cài đặt. Android: "Chia sẻ → Mtask" (cần plugin).
+- [ ] Đồng bộ file `tasks.json` qua thư mục OneDrive/Dropbox/Syncthing tự chọn (lưu ý đường dẫn đính kèm sẽ sai trên máy khác).
