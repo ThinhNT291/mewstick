@@ -47,3 +47,8 @@
 - **Hoàn tác:** snapshot JSON trước mỗi mutation (giới hạn 50) là đủ cho app nhỏ; nhớ `pushUndo` ở thao tác kéo thả (gọi lúc bắt đầu kéo).
 - **Tính năng ẩn trên mobile (vuốt xuống) luôn kèm nút nhìn thấy được.**
 - **Chọn phím tắt:** tra danh sách phím tắt Windows trước (Win+F=Feedback Hub…); phím toàn cục dùng Ctrl+Alt+X.
+
+## Bổ sung (thiết kế "group"/section trong danh sách việc)
+- Một nhóm cần đủ 4 đường vào/ra: **tạo rỗng**, **thêm thẳng vào nhóm**, **kéo vào**, **kéo ra** (vùng thả rõ ràng, vì có thể không còn dòng lẻ nào để thả lên).
+- Thứ tự trong nhóm: nếu app có thứ tự tự động (ưu tiên/ngày), cho xếp tay **trong cùng bậc** thay vì để người dùng tưởng kéo được mà không có tác dụng.
+- Thao tác hàng loạt trên nhóm (xong tất cả, thu/mở tất cả) và màu nhóm giúp nhận diện nhanh; màu tuỳ chọn phải có kiểm tra tương phản tự động.

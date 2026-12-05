@@ -27,6 +27,7 @@ export class App {
   private showHelp = false;
   private query = "";
   private searchOpen = false;
+  private targetGroupId: string | null = null; // ô nhập đang thêm việc thẳng vào group này
   private pinHotkey = "Win+Ctrl+G";
   private drag!: DragController;
   private listEl!: HTMLElement;
@@ -118,7 +119,9 @@ export class App {
     if (!input) {
       host.innerHTML = `
         <div class="field">
+          <span id="target"></span>
           <input id="newtask" placeholder="Gõ việc & Enter (kèm mã: -gq -14:30 -thứ 2 -ngày 25)" autocomplete="off" enterkeyhint="done" />
+          <button class="iconbtn" id="newgroup" title="Tạo group mới">${icon("folderplus")}</button>
           <button class="iconbtn" id="help" title="Hướng dẫn gõ tắt">${icon("help")}</button>
         </div>
         <div id="extra"></div>`;
@@ -127,9 +130,25 @@ export class App {
         if (e.key === "Enter") { e.preventDefault(); this.submitNew(); }
         else if (e.key === "Escape") { this.pendingText = null; this.showHelp = false; this.renderExtra(); }
       });
+      $("#newgroup", host).addEventListener("click", () => { const h = this.store.createEmptyGroup(); this.beginEdit(h.id); });
+      host.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("#cleartarget")) { this.targetGroupId = null; this.renderTarget(); input!.focus(); } });
       $("#help", host).addEventListener("click", () => { this.showHelp = !this.showHelp; this.renderExtra(); });
     }
+    this.renderTarget();
     this.renderExtra();
+  }
+
+  private renderTarget(): void {
+    const g = this.targetGroupId ? this.store.groups().find((h) => h.id === this.targetGroupId) : null;
+    if (!g) this.targetGroupId = null;
+    $("#target").innerHTML = g ? `<span class="chip targetchip">${icon("folder")}${esc(g.content)}<button id="cleartarget" title="Bỏ chọn group" aria-label="Bỏ chọn group">${icon("close")}</button></span>` : "";
+  }
+
+  /** Chọn group đích cho ô nhập: việc mới sẽ vào thẳng group này. */
+  setTarget(header: Task): void {
+    this.page = 0; this.targetGroupId = header.id;
+    this.render();
+    ($("#newtask") as HTMLInputElement).focus();
   }
 
   private renderExtra(): void {
@@ -172,7 +191,7 @@ export class App {
     }
     this.pendingText = null;
     input.value = "";
-    this.store.addFromText(raw, { quadrant: picked, dueAt });
+    this.store.addFromText(raw, { quadrant: picked, dueAt, groupId: this.targetGroupId });
     input.focus();
   }
 
@@ -192,7 +211,9 @@ export class App {
     const frag = document.createDocumentFragment();
     rows.forEach((r, i) => frag.appendChild(this.rowEl(r, dragged?.id === r.task.id, i)));
     list.replaceChildren(frag);
-    if (!rows.length) list.innerHTML = q ? `<div class="empty">Không tìm thấy “${esc(q)}”.</div>` : `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
+    const dt = dragged && !dragged.isGroup ? this.store.find(dragged.id) : null;
+    if (dt?.groupId) list.insertAdjacentHTML("beforeend", `<div class="dropout" data-dropout>Thả vào đây để đưa ra khỏi group</div>`);
+    if (!rows.length && !dt?.groupId) list.innerHTML = q ? `<div class="empty">Không tìm thấy “${esc(q)}”.</div>` : `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
     const cnt = document.getElementById("searchcount"); if (cnt) cnt.textContent = q ? `${rows.filter((r) => !r.task.isGroupHeader).length} kết quả` : "";
 
     // FLIP: dòng nào đổi chỗ thì trượt từ vị trí cũ về vị trí mới.
@@ -218,8 +239,10 @@ export class App {
     if (t.isGroupHeader) {
       el.className = `row group${t.isCollapsed ? " collapsed" : ""}${r.groupDone ? " gdone" : ""}${isDragging ? " dragging" : ""}`;
       el.title = "Bấm để thu gọn/mở rộng · kéo task vào đây · kéo tiêu đề để di chuyển cả group";
+      if (t.hue !== null) { el.style.setProperty("--gb1", `hsl(${t.hue} 60% 28%)`); el.style.setProperty("--gb2", `hsl(${t.hue} 56% 32%)`); }
       el.innerHTML = `<span class="chev" data-act="toggle">${icon("chev")}</span>${content}
-        ${r.progress ? `<span class="badge">${r.progress}</span>` : ""}
+        ${r.progress ? `<span class="badge">${r.groupDone ? icon("check") : ""}${r.progress}</span>` : ""}
+        <button class="more" data-act="addto" title="Thêm việc vào group này" aria-label="Thêm việc vào group này">${icon("plus")}</button>
         <button class="more" data-act="menu" aria-label="Tuỳ chọn">${icon("more")}</button>`;
     } else {
       const q = t.quadrant ? ` p${t.quadrant}` : "";
@@ -253,6 +276,7 @@ export class App {
     const t = this.store.find(row.dataset.id!)!;
     const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
     if (act === "menu") { const b = target.closest("button")!.getBoundingClientRect(); this.openRowMenu(t, b.right, b.bottom); }
+    else if (act === "addto") this.setTarget(t);
     else if (act === "done") this.store.toggleDone(t);
     else if (act === "remind") this.openReminder(t);
     else if (t.isGroupHeader && this.editingId !== t.id) this.store.toggleCollapse(t);
@@ -285,7 +309,11 @@ export class App {
     this.openMenu(x, y, (m) => {
       if (t.isGroupHeader) {
         this.item(m, t.isCollapsed ? "Mở rộng" : "Thu gọn", () => s.toggleCollapse(t));
+        this.item(m, "Thêm việc vào group này", () => this.setTarget(t));
         this.item(m, "Đổi tên group", () => this.beginEdit(t.id));
+        this.item(m, "Đổi màu group…", () => this.openHue(t));
+        const mem = s.members(t);
+        if (mem.length) this.item(m, mem.every((x) => x.isDone) ? "Bỏ hoàn thành tất cả" : "Hoàn thành tất cả", () => s.setGroupDone(t, !mem.every((x) => x.isDone)));
         this.item(m, "Gỡ group (giữ lại các task)", () => s.ungroup(t));
         if (s.groups().length > 1) {
           this.sep(m);
@@ -326,6 +354,14 @@ export class App {
     const d = this.dialog(`<h3>${esc(msg)}</h3><div class="actions"><button class="btn" id="no">Hủy</button><button class="btn primary" id="yes">Đồng ý</button></div>`);
     $("#no", d).addEventListener("click", () => this.closeLayer());
     $("#yes", d).addEventListener("click", () => { this.closeLayer(); ok(); });
+  }
+
+  private openHue(h: Task): void {
+    const hues = [224, 190, 150, 38, 345, 265, 210];
+    const d = this.dialog(`<h3>Màu group</h3><div class="swatches">
+      ${hues.map((x) => `<button class="swatch${h.hue === x ? " sel" : ""}" data-h="${x}" style="background:linear-gradient(135deg,hsl(${x} 60% 28%),hsl(${x} 56% 32%))" aria-label="Màu ${x}"></button>`).join("")}</div>
+      <div class="actions"><button class="btn" data-h="">Mặc định</button></div>`);
+    d.querySelectorAll<HTMLElement>("[data-h]").forEach((b) => b.addEventListener("click", () => { this.closeLayer(); this.store.setGroupHue(h, b.dataset.h ? +b.dataset.h : null); }));
   }
 
   private openPriority(t: Task): void {

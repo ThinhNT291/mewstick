@@ -70,12 +70,13 @@ export class DragController {
   }
   private offY = 0;
 
-  private rowAt(x: number, y: number): HTMLElement | null {
+  private elAt(x: number, y: number, sel: string): HTMLElement | null {
     const g = this.ghost; if (g) g.style.display = "none";
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>(".row[data-id]") ?? null;
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>(sel) ?? null;
     if (g) g.style.display = "";
     return el;
   }
+  private rowAt(x: number, y: number): HTMLElement | null { return this.elAt(x, y, ".row[data-id]"); }
 
   private move(e: PointerEvent): void {
     const a = this.active; if (!a || !this.ghost) return;
@@ -95,10 +96,17 @@ export class DragController {
       const r = hEl.getBoundingClientRect();
       this.store.dragGroupOver(dragged, header, e.clientY > r.top + r.height / 2);
     } else {
-      this.list.querySelectorAll(".drop").forEach((n) => n.classList.remove("drop"));
+      this.list.querySelectorAll(".drop, .hot").forEach((n) => n.classList.remove("drop", "hot"));
+      const out = this.elAt(e.clientX, e.clientY, "[data-dropout]");
+      if (out) { out.classList.add("hot"); return; }
       const header = target ? this.store.headerOf(target) : null;
       if (header && header.id !== dragged.groupId) {
         this.list.querySelector(`.row[data-id="${header.id}"]`)?.classList.add("drop");
+      }
+      // Cùng group (hoặc cùng vùng task lẻ), cùng mức ưu tiên: đổi chỗ trực tiếp khi qua nửa dòng.
+      if (rowEl && target && !target.isGroupHeader && target.groupId === dragged.groupId) {
+        const r = rowEl.getBoundingClientRect();
+        this.store.reorderOver(dragged, target, e.clientY > r.top + r.height / 2);
       }
     }
   }
@@ -118,13 +126,15 @@ export class DragController {
     const dragged = this.store.find(a.id)!;
     const rowEl = cancelled ? null : this.rowAt(e.clientX, e.clientY);
     const target = rowEl ? this.store.find(rowEl.dataset.id!) : undefined;
+    const overOut = !cancelled && !!this.elAt(e.clientX, e.clientY, "[data-dropout]");
 
     cancelAnimationFrame(this.raf);
     this.ghost?.remove(); this.ghost = null;
     this.active = null;
     this.suppressUntil = performance.now() + 250;
-    this.list.querySelectorAll(".drop").forEach((n) => n.classList.remove("drop"));
+    this.list.querySelectorAll(".drop, .hot").forEach((n) => n.classList.remove("drop", "hot"));
 
+    if (overOut && !a.isGroup && dragged.groupId) { this.store.moveToGroup(dragged, null); return; }
     if (!a.isGroup && target && this.store.dropTaskOn(dragged, target)) return; // đã emit + lưu
     this.store.commitDrag(); // lưu thứ tự mới của group / vẽ lại
   }

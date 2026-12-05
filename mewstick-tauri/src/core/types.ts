@@ -24,6 +24,8 @@ export interface Task {
   isGroupHeader: boolean;
   groupId: string | null;
   isCollapsed: boolean;
+  /** (header) màu group: góc hue 0–359; null = navy mặc định. */
+  hue: number | null;
   order: number;
   isNotified: boolean;
 }

@@ -22,6 +22,8 @@
 | D18 | Tìm không phân biệt hoa/thường/dấu, mọi từ phải khớp; khớp task trong group thu gọn vẫn hiện; khớp tên group thì hiện cả task trong group; tắt kéo thả khi đang lọc. | Tránh thao tác sắp xếp trên danh sách đã lọc. | 2026-12-05 |
 | D19 | **Hoàn tác** (Ctrl+Z, nút trong thông báo sau khi xoá, 50 bước) bằng snapshot JSON trước mỗi thay đổi, gồm cả kéo thả. | Đơn giản, đúng cho mọi thao tác. | 2026-12-05 |
 | D20 | **Xuất/nhập sao lưu** JSON; nhập chỉ thêm mục chưa có (theo id), tự nhận file bản WPF hoặc bản này. | Không ghi đè dữ liệu. | 2026-12-05 |
+| D21 | **Group hoàn thiện:** tạo group rỗng (nút thư mục+), thêm việc thẳng vào group (nút + trên tiêu đề → ô nhập có chip "đang thêm vào"), kéo đổi chỗ task cùng ưu tiên trong group, vùng "thả để đưa ra khỏi group" khi kéo task đang ở trong group, hoàn thành/bỏ hoàn thành cả group, đổi màu group (7 màu, chữ trắng đạt AA), dấu ✓ trên huy hiệu khi group xong. | Bản WPF chỉ tạo group từ một task, không thêm trực tiếp, không sắp xếp tay, muốn đưa task ra khỏi group phải thả lên task lẻ (không có thì bó tay). | 2026-12-05 |
+| D22 | **Thứ tự trong group:** giữa các mức ưu tiên luôn theo ưu tiên (gq<kq<gk<kk<chưa đặt); chỉ trong cùng mức mới xếp tay; task xong xếp theo thời điểm tick. | Giữ bản sắc Eisenhower của app; không để xếp tay phá thứ tự ưu tiên. | 2026-12-05 |
 
 ## Giữ nguyên hành vi từ bản WPF
 - Gõ tắt `-gq -kq -gk -kk`, `-hh:mm`, `-dd/mm`; Enter lần đầu không mã → hỏi mức ưu tiên; Enter lần hai → thêm không mã.

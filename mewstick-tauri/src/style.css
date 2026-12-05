@@ -114,11 +114,12 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .chip.late { color: var(--danger); }
 .more { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); opacity: .75; flex: none; }
 .row:hover .more, .more:focus-visible { opacity: 1; background: var(--surface2); }
-.row.group { background: linear-gradient(90deg, var(--group-bg), var(--group-bg2)); color: var(--on-group); font-weight: 800; border-bottom: 1px solid color-mix(in srgb, #000 25%, var(--group-bg)); margin-top: 6px; border-radius: 8px 8px 0 0; border-left: 0; cursor: pointer; }
+.row.group { background: linear-gradient(90deg, var(--gb1, var(--group-bg)), var(--gb2, var(--group-bg2))); color: var(--on-group); font-weight: 800; border-bottom: 1px solid color-mix(in srgb, #000 25%, var(--group-bg)); margin-top: 6px; border-radius: 8px 8px 0 0; border-left: 0; cursor: pointer; }
 .row.group.collapsed { border-radius: 8px; }
 .row.group .more, .row.group .chev { color: var(--on-group); }
 .row.group:hover .more { background: rgba(255,255,255,.16); }
 .row.group.gdone { filter: saturate(.45) brightness(.9); }
+.row.group .badge svg.ic { width: 11px; height: 11px; stroke-width: 3; vertical-align: -1px; margin-right: 3px; }
 .row.group .badge { background: rgba(255,255,255,.2); border-radius: 10px; padding: 1px 8px; font-size: 11px; }
 .chev { transition: transform .18s; display: grid; }
 .collapsed .chev { transform: rotate(-90deg); }
@@ -178,3 +179,13 @@ body.quick { background: var(--surface); }
 .quickbox { height: 100%; display: flex; align-items: center; padding: 0 12px; border: 2px solid var(--accent); border-radius: 10px; background: var(--surface); }
 .quickbox input { width: 100%; border: 0; outline: 0; background: none; padding: 10px 2px; user-select: text; -webkit-user-select: text; }
 .quickbox input::placeholder { color: var(--muted); }
+
+/* ===== Group nâng cao ===== */
+.targetchip { display: inline-flex; align-items: center; gap: 4px; background: var(--nav-sel); color: var(--nav-sel-text); margin-right: 2px; }
+.targetchip button { display: grid; place-items: center; color: inherit; }
+.targetchip svg.ic { width: 12px; height: 12px; vertical-align: 0; margin: 0; }
+.dropout { margin: 8px 10px; padding: 14px; border: 2px dashed var(--border); border-radius: 8px; text-align: center; color: var(--muted); }
+.dropout.hot { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+.swatch { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; }
+.swatch.sel { border-color: var(--text); }

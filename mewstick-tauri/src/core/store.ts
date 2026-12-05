@@ -16,7 +16,7 @@ function blank(over: Partial<Task>): Task {
   return {
     id: newId(), content: "", isDone: false, createdAt: toLocalIso(new Date()), dueAt: null,
     quadrant: 0, completedAt: null, isDeleted: false, deletedAt: null, isGroupHeader: false,
-    groupId: null, isCollapsed: false, order: 0, isNotified: false, ...over,
+    groupId: null, isCollapsed: false, hue: null, order: 0, isNotified: false, ...over,
   };
 }
 
@@ -40,8 +40,9 @@ export class Store {
 
   load(data: PersistedData): void {
     this.settings = { ...DEFAULT_SETTINGS, ...data.settings };
-    this.tasks = data.tasks.filter((t) => !t.isDeleted).sort((a, b) => a.order - b.order);
-    this.deleted = data.tasks.filter((t) => t.isDeleted)
+    const all = data.tasks.map((t) => ({ ...t, hue: t.hue ?? null })); // dữ liệu cũ chưa có hue
+    this.tasks = all.filter((t) => !t.isDeleted).sort((a, b) => a.order - b.order);
+    this.deleted = all.filter((t) => t.isDeleted)
       .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
     this.resort();
   }
@@ -80,7 +81,7 @@ export class Store {
   // ---------------- Task ----------------
 
   /** Thêm task từ chuỗi gõ tắt. Trả về task hoặc null nếu nội dung rỗng. */
-  addFromText(raw: string, overrides?: { quadrant?: Quadrant; dueAt?: Date | null }): Task | null {
+  addFromText(raw: string, overrides?: { quadrant?: Quadrant; dueAt?: Date | null; groupId?: string | null }): Task | null {
     const p = parseInput(raw);
     if (!p.clean) return null;
     this.pushUndo();
@@ -88,6 +89,7 @@ export class Store {
     const dueAt = overrides?.dueAt === undefined ? p.dueAt : overrides.dueAt;
     const t = blank({
       content: p.clean, quadrant, dueAt: dueAt ? toLocalIso(dueAt) : null,
+      groupId: overrides?.groupId && this.tasks.some((h) => h.isGroupHeader && h.id === overrides.groupId) ? overrides.groupId : null,
       order: this.tasks.length,
     });
     this.tasks.push(t);
@@ -300,6 +302,54 @@ export class Store {
     this.tasks = this.tasks.filter((t) => t !== header);
     this.resort();
     this.emit();
+  }
+
+  /** Tạo group rỗng ở đầu danh sách (rồi thêm việc vào sau). */
+  createEmptyGroup(name = "New group"): Task {
+    this.pushUndo();
+    const h = blank({ content: name, isGroupHeader: true, order: -1 });
+    this.tasks.push(h);
+    this.resort();
+    this.emit();
+    return h;
+  }
+
+  /** Đánh dấu xong / bỏ xong toàn bộ task trong group. */
+  setGroupDone(header: Task, done: boolean): void {
+    if (!header.isGroupHeader) return;
+    this.pushUndo();
+    const now = toLocalIso(new Date());
+    for (const m of this.members(header)) {
+      if (m.isDone === done) continue;
+      m.isDone = done;
+      m.completedAt = done ? now : null;
+    }
+    this.resort();
+    this.emit();
+  }
+
+  setGroupHue(header: Task, hue: number | null): void {
+    if (!header.isGroupHeader) return;
+    this.pushUndo();
+    header.hue = hue;
+    this.emit();
+  }
+
+  /**
+   * Kéo task đổi chỗ trong cùng group (hoặc cùng vùng task lẻ). Chỉ đổi chỗ được giữa các task
+   * CÙNG mức ưu tiên và chưa xong — vì thứ tự giữa các mức luôn theo ưu tiên, đã xong theo thời điểm tick.
+   * Quy tắc hysteresis giống kéo group: đi xuống chỉ đổi khi qua nửa dưới dòng đích, đi lên khi qua nửa trên.
+   */
+  reorderOver(dragged: Task, target: Task, pointerInLowerHalf: boolean): boolean {
+    if (dragged === target || dragged.isGroupHeader || target.isGroupHeader) return false;
+    if (dragged.groupId !== target.groupId || dragged.isDone || target.isDone || dragged.quadrant !== target.quadrant) return false;
+    const from = this.tasks.indexOf(dragged), to = this.tasks.indexOf(target);
+    if (from < 0 || to < 0 || (from < to) !== pointerInLowerHalf) return false;
+    this.tasks.splice(from, 1);
+    this.tasks.splice(to, 0, dragged);
+    this.resort();
+    this.emit(false);
+    return true;
   }
 
   toggleCollapse(header: Task): void {

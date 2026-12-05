@@ -35,3 +35,10 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Xuất/nhập sao lưu JSON.
 - Phím tắt trong app: Ctrl+F, Ctrl+N, Ctrl+Z, /, Esc.
 - Parser: `-hôm nay`, `-mai`, `-ngày mai`, `-ngày mốt/kia`. 34 test.
+
+## 2.0.0-alpha.7 — hoàn thiện group
+- Tạo group rỗng; nút + trên tiêu đề group và mục menu "Thêm việc vào group này" (chip đích trong ô nhập, bấm × để bỏ).
+- Kéo đổi chỗ task trong cùng group/cùng ưu tiên (hoạt ảnh FLIP, hysteresis nửa dòng).
+- Vùng "Thả vào đây để đưa ra khỏi group" xuất hiện khi kéo task đang ở trong group.
+- Hoàn thành tất cả / bỏ hoàn thành tất cả trong group; đổi màu group; ✓ khi group xong.
+- 40 test.

@@ -306,3 +306,66 @@ describe("hoàn tác", () => {
     expect(s.canUndo).toBe(false);
   });
 });
+
+describe("group nâng cao", () => {
+  it("tạo group rỗng, thêm việc thẳng vào group", () => {
+    const s = new Store();
+    const g = s.createEmptyGroup("Việc nhà");
+    expect(s.groups()).toHaveLength(1);
+    const t = s.addFromText("quét nhà", { groupId: g.id })!;
+    expect(t.groupId).toBe(g.id);
+    expect(s.addFromText("x", { groupId: "khong-ton-tai" })!.groupId).toBeNull();
+    expect(s.rows().find((r) => r.task === g)!.progress).toBe("0/1");
+  });
+  it("hoàn thành / bỏ hoàn thành cả group", () => {
+    const s = new Store();
+    const g = s.createEmptyGroup();
+    s.addFromText("a", { groupId: g.id }); s.addFromText("b", { groupId: g.id });
+    s.setGroupDone(g, true);
+    expect(s.members(g).every((m) => m.isDone && m.completedAt)).toBe(true);
+    expect(s.rows().find((r) => r.task === g)!.groupDone).toBe(true);
+    s.setGroupDone(g, false);
+    expect(s.members(g).every((m) => !m.isDone && !m.completedAt)).toBe(true);
+    s.undo();
+    expect(s.members(g).every((m) => m.isDone)).toBe(true);
+  });
+  it("đổi màu group và dữ liệu cũ chưa có hue vẫn đọc được", () => {
+    const s = new Store();
+    const g = s.createEmptyGroup();
+    s.setGroupHue(g, 150);
+    const raw = JSON.parse(JSON.stringify(s.snapshot()));
+    delete raw.tasks[0].hue;
+    const s2 = new Store(raw);
+    expect(s2.groups()[0].hue).toBeNull();
+    expect(new Store(JSON.parse(JSON.stringify(s.snapshot()))).groups()[0].hue).toBe(150);
+  });
+  it("kéo đổi chỗ task cùng ưu tiên trong group, có hysteresis", () => {
+    const s = new Store();
+    const g = s.createEmptyGroup();
+    const a = s.addFromText("a -kq", { groupId: g.id })!, b = s.addFromText("b -kq", { groupId: g.id })!, c = s.addFromText("c -kq", { groupId: g.id })!;
+    expect(s.members(g).map((t) => t.content)).toEqual(["a", "b", "c"]);
+    expect(s.reorderOver(a, c, false)).toBe(false); // đi xuống nhưng chưa qua nửa dưới
+    expect(s.reorderOver(a, c, true)).toBe(true);
+    expect(s.members(g).map((t) => t.content)).toEqual(["b", "c", "a"]);
+    expect(s.reorderOver(a, b, false)).toBe(true); // đi lên qua nửa trên
+    expect(s.members(g).map((t) => t.content)).toEqual(["a", "b", "c"]);
+    // vẫn giữ nguyên sau khi sắp xếp lại / lưu rồi đọc
+    const s2 = new Store(JSON.parse(JSON.stringify(s.snapshot())));
+    expect(s2.members(s2.groups()[0]).map((t) => t.content)).toEqual(["a", "b", "c"]);
+  });
+  it("không đổi chỗ khác ưu tiên / khác group / đã xong", () => {
+    const s = new Store();
+    const g = s.createEmptyGroup();
+    const a = s.addFromText("a -gq", { groupId: g.id })!, b = s.addFromText("b -kq", { groupId: g.id })!, c = s.addFromText("c -gq")!;
+    expect(s.reorderOver(a, b, true)).toBe(false);
+    expect(s.reorderOver(a, c, true)).toBe(false);
+    s.toggleDone(b);
+    expect(s.reorderOver(b, a, false)).toBe(false);
+  });
+  it("task lẻ cùng ưu tiên đổi chỗ được", () => {
+    const s = new Store();
+    const a = s.addFromText("a")!, b = s.addFromText("b")!;
+    expect(s.reorderOver(a, b, true)).toBe(true);
+    expect(s.tasks.map((t) => t.content)).toEqual(["b", "a"]);
+  });
+});

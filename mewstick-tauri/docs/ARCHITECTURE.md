@@ -47,6 +47,7 @@ mewstick-tauri/
     "isGroupHeader": false,                   // true = dòng tiêu đề group (content = tên group)
     "groupId": "uuid của header" | null,
     "isCollapsed": false,                     // chỉ có nghĩa với header
+    "hue": null,                              // (header) màu group 0–359, null = navy
     "order": 0, "isNotified": false } ] }
 ```
 Group là **danh sách phẳng**: header là một `Task` có `isGroupHeader`, thành viên trỏ `groupId`. Dữ liệu suy ra (ẩn, tiến độ "2/5", group xong) tính lại mỗi lần ở `Store.rows()`, không lưu.
