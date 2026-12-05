@@ -11,6 +11,10 @@
 
 - **Windows: Vite sập với `EBUSY ... src-tauri\\target\\...`** → Vite đang watch `src-tauri/target` lúc cargo build. Cấu hình `server.watch.ignored: ["**/src-tauri/**"]` trong `vite.config.ts` (có sẵn từ alpha.3).
 
+- **Windows: tạo cửa sổ trong lệnh Tauri ĐỒNG BỘ gây treo/trắng** (deadlock). Lệnh nào gọi `WebviewWindowBuilder` phải là `async fn`; từ sự kiện menu/tray thì `tauri::async_runtime::spawn`.
+- **Đóng = ẩn xuống khay thì window-state không tự lưu** (app không thoát). Gọi `save_window_state(StateFlags::all())` thủ công khi ẩn và khi thoát bằng menu khay.
+- Popup tự ẩn khi mất focus: bỏ qua sự kiện mất focus đầu tiên lúc cửa sổ vừa tạo, nếu không popup biến mất trước khi hiện.
+
 ## Web/UI
 - **HTML5 drag & drop không chạy trên Android WebView** → dùng pointer events. Trên cảm ứng cần `touchmove` listener `{passive:false}` + `preventDefault` khi đang kéo, nếu không trang cuộn theo ngón tay.
 - Sau khi kéo thả trình duyệt vẫn bắn `click` → chặn click ngắn hạn, nếu không group bị thu gọn nhầm.

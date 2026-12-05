@@ -173,7 +173,7 @@ export class App {
     const dragged = this.drag?.active ?? null;
     const rows = this.store.rows().filter((r) => !r.hidden && !(dragged?.isGroup && r.task.groupId === dragged.id));
     const frag = document.createDocumentFragment();
-    for (const r of rows) frag.appendChild(this.rowEl(r, dragged?.id === r.task.id));
+    rows.forEach((r, i) => frag.appendChild(this.rowEl(r, dragged?.id === r.task.id, i)));
     list.replaceChildren(frag);
     if (!rows.length) list.innerHTML = `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
 
@@ -190,7 +190,7 @@ export class App {
     if (input && document.activeElement !== input) { input.focus(); input.select(); }
   }
 
-  private rowEl(r: RowView, isDragging: boolean): HTMLElement {
+  private rowEl(r: RowView, isDragging: boolean, index: number): HTMLElement {
     const t = r.task, el = document.createElement("div");
     el.dataset.id = t.id;
     const editing = this.editingId === t.id;
@@ -207,7 +207,9 @@ export class App {
       const q = t.quadrant ? ` p${t.quadrant}` : "";
       const due = t.dueAt ? fromLocalIso(t.dueAt) : null;
       const late = due && !t.isDone && due < new Date();
-      el.className = `row task${q}${t.groupId ? " member" : ""}${t.isDone ? " done" : ""}${isDragging ? " dragging" : ""}`;
+      // Task chưa đặt ưu tiên: mỗi dòng lệch 18° hue so với dòng trước (như bản WPF) cho dải màu chuyển dần.
+      if (!t.quadrant) el.style.setProperty("--h", String((index * 18) % 360));
+      el.className = `row task${q}${!t.quadrant ? " rainbow" : ""}${t.groupId ? " member" : ""}${t.isDone ? " done" : ""}${isDragging ? " dragging" : ""}`;
       el.innerHTML = `<button class="check" data-act="done" role="checkbox" aria-checked="${t.isDone}" aria-label="Hoàn thành">${icon("check")}</button>
         ${content}
         ${due ? `<button class="chip due${late ? " late" : ""}" data-act="remind" title="Sửa nhắc hẹn">⏰ ${fmtDue(due)}</button>` : ""}

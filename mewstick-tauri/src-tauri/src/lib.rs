@@ -30,7 +30,7 @@ fn save_data(app: AppHandle, json: String) -> Result<(), String> {
 /// Popup "Thêm nhanh": cửa sổ nhỏ không viền ở góc phải dưới, tự ẩn khi mất focus (phần ẩn do giao diện xử lý).
 #[cfg(desktop)]
 #[tauri::command]
-fn open_quick(app: AppHandle) -> Result<(), String> {
+async fn open_quick(app: AppHandle) -> Result<(), String> {
     use tauri::{PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
     if let Some(w) = app.get_webview_window("quick") {
@@ -85,6 +85,7 @@ pub fn run() {
 
     #[cfg(desktop)]
     {
+        use tauri_plugin_window_state::{AppHandleExt, StateFlags};
         use tauri::{
             menu::{Menu, MenuItem},
             tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -105,6 +106,8 @@ pub fn run() {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     if window.label() == "main" {
                         api.prevent_close();
+                        // Ẩn xuống khay không phải là thoát nên plugin sẽ không tự lưu: lưu thủ công.
+                        let _ = window.app_handle().save_window_state(StateFlags::all());
                         let _ = window.hide();
                     }
                 }
@@ -121,10 +124,16 @@ pub fn run() {
                     .menu(&menu)
                     .show_menu_on_left_click(false)
                     .on_menu_event(|app, event| match event.id.as_ref() {
-                        "quit" => app.exit(0),
+                        "quit" => {
+                            let _ = app.save_window_state(StateFlags::all());
+                            app.exit(0)
+                        }
                         "show" => show_main(app),
                         "quick-add" => {
-                            let _ = open_quick(app.clone());
+                            let app = app.clone();
+                            tauri::async_runtime::spawn(async move {
+                                let _ = open_quick(app).await;
+                            });
                         }
                         _ => {}
                     })

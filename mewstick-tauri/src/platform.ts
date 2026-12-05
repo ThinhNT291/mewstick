@@ -138,6 +138,11 @@ export async function runQuickWindow(): Promise<void> {
     await close();
   });
   // Hiện lên thì trỏ vào ô nhập; mất focus thì ẩn.
-  await win.onFocusChanged(({ payload: focused }) => { if (focused) input.focus(); else void win.hide(); });
+  // (bỏ qua sự kiện mất focus đầu tiên khi cửa sổ vừa tạo, nếu không popup tự ẩn trước khi kịp hiện)
+  let hadFocus = false;
+  await win.onFocusChanged(({ payload: focused }) => {
+    if (focused) { hadFocus = true; input.focus(); }
+    else if (hadFocus) { hadFocus = false; void win.hide(); }
+  });
   input.focus();
 }

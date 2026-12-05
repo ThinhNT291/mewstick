@@ -16,3 +16,8 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 
 ## 2.0.0-alpha.3
 - Sửa lỗi `npm run app` trên Windows: Vite không còn theo dõi `src-tauri` (EBUSY).
+
+## 2.0.0-alpha.4
+- Sửa popup Thêm nhanh trắng/treo app trên Windows: `open_quick` thành lệnh async; popup không tự ẩn ở lần mất focus đầu.
+- Lưu vị trí/kích thước cửa sổ khi ẩn xuống khay và khi thoát.
+- Task chưa đặt ưu tiên có màu khác nhau theo dòng (dải hue lệch 18°/dòng như bản WPF), cả sáng và tối.
