@@ -100,3 +100,12 @@ Tổ hợp: ngày cụ thể thắng thứ. Chỉ có giờ → hôm nay. Chỉ 
 
 ## Chấm đỏ báo việc quá giờ
 `Store.hasOverdue()` (task có hẹn, quá giờ, chưa tick; kể cả đã báo) → `platform.setBadge(bool)` mỗi 30s và mỗi lần dữ liệu đổi → lệnh Rust `set_badge`: đổi icon khay (`icons/tray.png` ↔ `tray-badge.png`, tray id `"main"`) và trên Windows đặt/xoá overlay icon (`icons/overlay-dot.png`) lên nút taskbar. Chỉ gọi khi trạng thái đổi.
+
+## Lặp lại (`core/recur.ts`)
+`Task.repeat = {unit: day|week|month|year, interval, weekday?}`. `toggleDone` khi tick xong một task có `repeat` và `dueAt`: tạo task mới cùng nội dung/ưu tiên/group, `dueAt = nextDue(dueAt, repeat)` (giữ giờ; tháng ngắn lùi về cuối tháng; trễ nhiều kỳ thì nhảy tới kỳ đầu tiên sau bây giờ), rồi đặt `repeat = null` ở bản vừa xong. `rawText` tái tạo mã (`-hàng ngày`, `-mỗi 2 tuần`, `-mỗi thứ 2`) để sửa.
+
+## Sắp xếp (`sortMembers`)
+Chưa xong: `priority` → [Eisenhower, giờ hẹn, A–Z]; `time` → [giờ hẹn, Eisenhower, A–Z]. Không có mức/giờ xếp sau. A–Z dùng `localeCompare("vi", {sensitivity:"base"})`. Đã xong: `completedAt` mới → cũ. Áp dụng riêng cho từng vùng (mỗi group; task lẻ).
+
+## Tự co giãn chiều cao (desktop, `App.fit`)
+`want = chrome + nội dung 10 dòng đầu + 14px`, trong đó `chrome = innerHeight − scroller.clientHeight` (tiêu đề + ô nhập + panel đang mở). Gọi (debounce 180ms) sau mỗi lần vẽ danh sách và khi ô nhập đổi cao (ResizeObserver); bỏ qua khi đang tìm kiếm/kéo thả/không ở trang Công việc/tắt trong Cài đặt. `core:window:allow-set-size` trong capabilities.

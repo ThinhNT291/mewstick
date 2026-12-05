@@ -1,4 +1,4 @@
-# Mewstick 2 (Tauri 2 + Rust + TypeScript)
+# Mtask (Tauri 2 + Rust + TypeScript)
 
 Bản viết lại của Mewstick (WPF) để nhẹ, không cần cài .NET, và có thể build APK về sau.
 Ưu tiên hiện tại: **bản Windows chạy ngon trước**, Android sau.
@@ -27,3 +27,5 @@ Yêu cầu trên Windows: Node 20+, Rust (rustup, toolchain `stable-x86_64-pc-wi
 | [docs/GOTCHAS.md](docs/GOTCHAS.md) | Lỗi thường gặp & lưu ý |
 | [docs/THEME.md](docs/THEME.md) | Bảng màu navy, quy tắc tương phản |
 | [docs/SKILL-NOTES.md](docs/SKILL-NOTES.md) | Nguyên liệu để tổng hợp thành skill dựng app/web sau này |
+
+> Ứng dụng có tên hiển thị **Mtask** (thư mục/repo vẫn là mewstick).

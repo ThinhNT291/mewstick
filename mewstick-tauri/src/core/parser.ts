@@ -1,9 +1,11 @@
-import { QUADRANT_CODES, Quadrant } from "./types";
+import { addMonths, nextDue } from "./recur";
+import { QUADRANT_CODES, Quadrant, Repeat } from "./types";
 
 export interface ParsedInput {
   clean: string;
   quadrant: Quadrant;
   dueAt: Date | null;
+  repeat: Repeat | null;
 }
 
 /**
@@ -49,7 +51,7 @@ const REL_DAY = new RegExp(`${S}(?:${NGAY}\\s+)?(hôm\\s+nay|hom\\s+nay|nay|mai|
 const REL_OFFSET: Record<string, number> = { nay: 0, mai: 1, mốt: 2, mot: 2, kia: 2 };
 // Buổi trong ngày: -sáng -trưa -chiều -tối -đêm (đứng riêng = hôm nay; đứng trước nay/mai/thứ… như "-chiều nay").
 const PERIOD_WORD = "(sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem)";
-const PERIOD_PREFIX = new RegExp(`${S}${PERIOD_WORD}\\s+(?=(?:${NGAY}\\s+)?(?:hôm\\s+nay|hom\\s+nay|nay|mai|mốt|mot|kia|thứ|thu|chủ|chu|cn)(?=\\s|$))`, "iu");
+const PERIOD_PREFIX = new RegExp(`${S}${PERIOD_WORD}\\s+(?=(?:${NGAY}\\s+)?(?:hôm\\s+nay|hom\\s+nay|nay|mai|mốt|mot|kia|thứ|thu|chủ|chu|cn|tuần|tuan|cuối|cuoi|tháng|thang)(?=\\s|$))`, "iu");
 const PERIOD_ALONE = new RegExp(`${S}${PERIOD_WORD}${E}`, "iu");
 type Period = "sang" | "trua" | "chieu" | "toi" | "dem";
 const PERIOD_KEY: Record<string, Period> = { sáng: "sang", sang: "sang", trưa: "trua", trua: "trua", chiều: "chieu", chieu: "chieu", tối: "toi", toi: "toi", đêm: "dem", dem: "dem" };
@@ -62,7 +64,19 @@ function applyPeriod(h: number, p: Period): number {
   if (p === "trua") return h <= 4 ? h + 12 : h;
   return h;
 }
-const WEEKDAY = new RegExp(`${S}(?:(?:thứ|thu)\\s*(hai|ba|tư|tu|năm|nam|sáu|sau|bảy|bay|[2-7])|(chủ\\s*nhật|chu\\s*nhat|cn))${E}`, "iu");
+const WD_NAMES = "(?:thứ|thu)\\s*(hai|ba|tư|tu|năm|nam|sáu|sau|bảy|bay|[2-7])";
+const WD_SUN = "(chủ\\s*nhật|chu\\s*nhat|cn)";
+// -thứ 2 | -chủ nhật | -thứ 2 tuần sau
+const WEEKDAY = new RegExp(`${S}(?:${WD_NAMES}|${WD_SUN})(\\s+(?:tuần|tuan)\\s+(?:sau|tới|toi))?${E}`, "iu");
+// -tuần sau | -tuần tới | -cuối tuần | -tháng sau | -tháng tới
+const NEXT_WEEK = new RegExp(`${S}(?:tuần|tuan)\\s+(?:sau|tới|toi)${E}`, "iu");
+const WEEKEND = new RegExp(`${S}(?:cuối|cuoi)\\s+(?:tuần|tuan)${E}`, "iu");
+const NEXT_MONTH = new RegExp(`${S}${THANG}\\s+(?:sau|tới|toi)${E}`, "iu");
+// Lặp lại: -hàng ngày | -mỗi ngày | -mỗi 2 ngày | -hàng tuần | -mỗi tháng | -hàng năm | -mỗi thứ 2 | -hàng chủ nhật
+const EVERY = "(?:mỗi|moi|hàng|hang|hằng)";
+const REPEAT_UNIT = new RegExp(`${S}${EVERY}\\s+(?:(\\d{1,3})\\s+)?(ngày|ngay|tuần|tuan|tháng|thang|năm|nam)${E}`, "iu");
+const REPEAT_WEEKDAY = new RegExp(`${S}${EVERY}\\s+(?:${WD_NAMES}|${WD_SUN})${E}`, "iu");
+const UNIT_KEY: Record<string, Repeat["unit"]> = { ngày: "day", ngay: "day", tuần: "week", tuan: "week", tháng: "month", thang: "month", năm: "year", nam: "year" };
 
 /** Số thứ tự JS getDay() (0 = Chủ nhật) từ tên thứ. */
 const WEEKDAY_INDEX: Record<string, number> = {
@@ -93,6 +107,8 @@ function fullYear(s: string | undefined, fallback: number): number | null {
  *   -25/12 | -25/12/27 | -25/12/2027           ngày; giờ mặc định 06:00
  *   -ngày 25 tháng 12 năm 2027 | -ngày 25/12/27 | -ngày 25   (thiếu tháng/năm thì lấy hiện tại)
  *   -sáng | -trưa | -chiều | -tối | -đêm (đứng riêng = hôm nay; "-chiều nay", "-sáng mai", "-tối thứ 6"; không kèm giờ: sáng 6h, trưa 12h, chiều 18h, tối 19h, đêm 22h; kèm giờ thì đổi sang 24h: "-chiều -3 giờ" = 15:00)
+ *   -tuần sau | -thứ 2 tuần sau | -cuối tuần | -tháng sau
+ *   -hàng ngày | -mỗi 2 ngày | -hàng tuần | -mỗi thứ 2 | -hàng tháng | -hàng năm   (lặp lại)
  *   -hôm nay | -mai | -ngày mai | -ngày mốt (= ngày kia)
  *   -thứ hai … -thứ bảy | -thứ 2 … -thứ 7 | -chủ nhật | -cn   lần tới của thứ đó (không tính hôm nay)
  * Mã không hợp lệ (giờ 25:00, ngày 31/02…) được giữ nguyên trong nội dung.
@@ -111,6 +127,23 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedInput {
   else {
     const pa = PERIOD_ALONE.exec(text);
     if (pa) { period = PERIOD_KEY[pa[1].toLowerCase()]; text = cut(text, pa); }
+  }
+
+  // Lặp lại (xử lý trước để "thứ 2" trong "-mỗi thứ 2" không bị bước thứ-trong-tuần lấy mất).
+  let repeat: Repeat | null = null;
+  let repeatWeekday: number | null = null;
+  const rw = REPEAT_WEEKDAY.exec(text);
+  if (rw) {
+    const w = rw[2] ? 0 : WEEKDAY_INDEX[rw[1].toLowerCase()];
+    repeat = { unit: "week", interval: 1, weekday: w };
+    repeatWeekday = w;
+    text = cut(text, rw);
+  } else {
+    const ru = REPEAT_UNIT.exec(text);
+    if (ru) {
+      repeat = { unit: UNIT_KEY[ru[2].toLowerCase()], interval: ru[1] ? Math.max(1, +ru[1]) : 1 };
+      text = cut(text, ru);
+    }
   }
 
   const pm = PRIORITY.exec(text);
@@ -151,26 +184,56 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedInput {
     text = cut(text, rd);
   }
 
-  // Thứ trong tuần (chỉ khi không có ngày cụ thể).
+  // Thứ trong tuần (chỉ khi không có ngày cụ thể). "thứ 2 tuần sau" = thứ 2 của tuần sau (tuần bắt đầu từ thứ 2).
+  let inNextWeek = false;
   const wd = WEEKDAY.exec(text);
   if (wd) {
     weekday = wd[2] ? 0 : WEEKDAY_INDEX[wd[1].toLowerCase()];
+    inNextWeek = !!wd[3];
     text = cut(text, wd);
   }
 
+  // -tuần sau (= cùng thứ, 7 ngày nữa) / -cuối tuần / -tháng sau
+  let plusDays: number | null = null, plusMonths: number | null = null, weekend = false;
+  if (!inNextWeek) {
+    const nw = NEXT_WEEK.exec(text);
+    if (nw) { plusDays = 7; text = cut(text, nw); }
+  }
+  const we = WEEKEND.exec(text);
+  if (we) { weekend = true; text = cut(text, we); }
+  const nm = NEXT_MONTH.exec(text);
+  if (nm) { plusMonths = 1; text = cut(text, nm); }
+
+  // "-mỗi thứ 2" không kèm ngày: hẹn vào thứ 2 sắp tới.
+  const explicitDay = !!(date || weekday !== null || relDays !== null || plusDays !== null || plusMonths !== null || weekend);
+  if (repeatWeekday !== null && !explicitDay) weekday = repeatWeekday;
+
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let dueAt: Date | null = null;
-  if (time || date || weekday !== null || relDays !== null || period) {
+  if (time || period || repeat || date || weekday !== null || relDays !== null || plusDays !== null || plusMonths !== null || weekend) {
     let day: Date;
     if (date) day = date;
-    else if (relDays !== null) day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + relDays);
+    else if (relDays !== null) day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + relDays);
     else if (weekday !== null) {
-      const ahead = ((weekday - now.getDay() + 7) % 7) || 7; // lần tới, không tính hôm nay
-      day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);
-    } else day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (inNextWeek) {
+        const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7) + 7);
+        day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + ((weekday + 6) % 7));
+      } else {
+        const ahead = ((weekday - now.getDay() + 7) % 7) || 7; // lần tới, không tính hôm nay
+        day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead);
+      }
+    } else if (weekend) {
+      const wdNow = now.getDay();
+      day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (wdNow === 6 || wdNow === 0 ? 0 : 6 - wdNow)); // T7 (đang cuối tuần thì hôm nay)
+    } else if (plusMonths !== null) day = addMonths(today, plusMonths);
+    else if (plusDays !== null) day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + plusDays);
+    else day = today;
     const [h0, m] = time ?? (period ? PERIOD_DEFAULT[period] : [6, 0]);
     const h = time && period ? applyPeriod(h0, period) : h0;
     dueAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m, 0, 0);
+    // Việc lặp lại không nói ngày bắt đầu mà giờ đó hôm nay đã qua -> bắt đầu từ lần kế tiếp.
+    if (repeat && !explicitDay && dueAt <= now) dueAt = nextDue(dueAt, repeat, now);
   }
 
-  return { clean: text.replace(/\s{2,}/g, " ").trim(), quadrant, dueAt };
+  return { clean: text.replace(/\s{2,}/g, " ").trim(), quadrant, dueAt, repeat };
 }

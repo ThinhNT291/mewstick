@@ -10,6 +10,13 @@ export function quadrantCode(q: Quadrant): string {
   return ({ 0: "", 1: "gq", 2: "kq", 3: "gk", 4: "kk" } as const)[q];
 }
 
+/** Lặp lại: mỗi `interval` đơn vị; `weekday` (0 = CN … 6 = T7) chỉ dùng với unit "week" (vd. mỗi thứ 2). */
+export interface Repeat {
+  unit: "day" | "week" | "month" | "year";
+  interval: number;
+  weekday?: number;
+}
+
 /** Một dòng trong danh sách: task thường HOẶC dòng tiêu đề group (isGroupHeader). */
 export interface Task {
   id: string;
@@ -26,6 +33,8 @@ export interface Task {
   isCollapsed: boolean;
   /** (header) màu group: góc hue 0–359; null = navy mặc định. */
   hue: number | null;
+  /** Lặp lại; khi tick xong sẽ tạo bản kế tiếp theo lịch này. */
+  repeat: Repeat | null;
   order: number;
   isNotified: boolean;
 }
@@ -42,8 +51,12 @@ export interface Settings {
   dark: boolean;
   pinned: boolean;
   autostart: boolean;
+  /** Thứ tự: "priority" = Eisenhower trước rồi tới giờ hẹn; "time" = giờ hẹn trước rồi tới Eisenhower. Cuối cùng là A–Z. */
+  sortMode: "priority" | "time";
+  /** Desktop: tự co giãn chiều cao cửa sổ theo số việc (tối đa 10 việc). */
+  autoFit: boolean;
 }
-export const DEFAULT_SETTINGS: Settings = { dark: false, pinned: false, autostart: false };
+export const DEFAULT_SETTINGS: Settings = { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true };
 
 export interface PersistedData {
   version: 2;

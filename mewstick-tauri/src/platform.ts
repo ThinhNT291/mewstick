@@ -155,3 +155,12 @@ export async function setBadge(on: boolean): Promise<void> {
   lastBadge = on;
   try { await invoke("set_badge", { on }); } catch (e) { lastBadge = null; console.warn("setBadge", e); }
 }
+
+/** Đổi chiều cao cửa sổ (giữ nguyên chiều rộng hiện tại). */
+export async function setWindowHeight(h: number): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    const { getCurrentWindow, LogicalSize } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().setSize(new LogicalSize(window.innerWidth, h));
+  } catch (e) { console.warn("setWindowHeight", e); }
+}

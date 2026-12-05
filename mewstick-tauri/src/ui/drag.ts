@@ -103,11 +103,6 @@ export class DragController {
       if (header && header.id !== dragged.groupId) {
         this.list.querySelector(`.row[data-id="${header.id}"]`)?.classList.add("drop");
       }
-      // Cùng group (hoặc cùng vùng task lẻ), cùng mức ưu tiên: đổi chỗ trực tiếp khi qua nửa dòng.
-      if (rowEl && target && !target.isGroupHeader && target.groupId === dragged.groupId) {
-        const r = rowEl.getBoundingClientRect();
-        this.store.reorderOver(dragged, target, e.clientY > r.top + r.height / 2);
-      }
     }
   }
 

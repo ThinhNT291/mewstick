@@ -1,4 +1,5 @@
 import { parseInput } from "./parser";
+import { nextDue, repeatToken } from "./recur";
 import { addDays, fromLocalIso, startOfDay, toLocalIso, fmtDayMonth, fmtTime } from "./time";
 import { DEFAULT_SETTINGS, PersistedData, Quadrant, RowView, Settings, Task, quadrantCode } from "./types";
 
@@ -16,7 +17,7 @@ function blank(over: Partial<Task>): Task {
   return {
     id: newId(), content: "", isDone: false, createdAt: toLocalIso(new Date()), dueAt: null,
     quadrant: 0, completedAt: null, isDeleted: false, deletedAt: null, isGroupHeader: false,
-    groupId: null, isCollapsed: false, hue: null, order: 0, isNotified: false, ...over,
+    groupId: null, isCollapsed: false, hue: null, repeat: null, order: 0, isNotified: false, ...over,
   };
 }
 
@@ -40,7 +41,7 @@ export class Store {
 
   load(data: PersistedData): void {
     this.settings = { ...DEFAULT_SETTINGS, ...data.settings };
-    const all = data.tasks.map((t) => ({ ...t, hue: t.hue ?? null })); // dữ liệu cũ chưa có hue
+    const all = data.tasks.map((t) => ({ ...t, hue: t.hue ?? null, repeat: t.repeat ?? null })); // dữ liệu cũ chưa có hue/repeat
     this.tasks = all.filter((t) => !t.isDeleted).sort((a, b) => a.order - b.order);
     this.deleted = all.filter((t) => t.isDeleted)
       .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
@@ -89,6 +90,7 @@ export class Store {
     const dueAt = overrides?.dueAt === undefined ? p.dueAt : overrides.dueAt;
     const t = blank({
       content: p.clean, quadrant, dueAt: dueAt ? toLocalIso(dueAt) : null,
+      repeat: p.repeat,
       groupId: overrides?.groupId && this.tasks.some((h) => h.isGroupHeader && h.id === overrides.groupId) ? overrides.groupId : null,
       order: this.tasks.length,
     });
@@ -106,6 +108,15 @@ export class Store {
     this.pushUndo();
     task.isDone = !task.isDone;
     task.completedAt = task.isDone ? toLocalIso(new Date()) : null;
+    // Việc lặp lại: tick xong -> sinh bản kế tiếp theo lịch; bản vừa xong thành lịch sử (không lặp nữa).
+    if (task.isDone && task.repeat && task.dueAt && !task.isGroupHeader) {
+      const next = blank({
+        content: task.content, quadrant: task.quadrant, groupId: task.groupId, repeat: task.repeat,
+        dueAt: toLocalIso(nextDue(fromLocalIso(task.dueAt), task.repeat)), order: this.tasks.length,
+      });
+      task.repeat = null;
+      this.tasks.push(next);
+    }
     this.resort();
     this.emit();
   }
@@ -156,6 +167,7 @@ export class Store {
         task.content = p.clean;
         task.quadrant = p.quadrant;
         task.dueAt = p.dueAt ? toLocalIso(p.dueAt) : null;
+        task.repeat = p.repeat;
         task.isNotified = false;
       }
     }
@@ -173,6 +185,7 @@ export class Store {
       const yr = d.getFullYear() === new Date().getFullYear() ? "" : `/${d.getFullYear()}`;
       s += ` -${fmtTime(d)} -${fmtDayMonth(d)}${yr}`;
     }
+    if (task.repeat) s += ` ${repeatToken(task.repeat)}`;
     return s;
   }
 
@@ -221,11 +234,11 @@ export class Store {
 
     const active: Task[] = [], finished: Task[] = [];
     for (const h of headers) {
-      const members = sortMembers(this.tasks.filter((t) => !t.isGroupHeader && t.groupId === h.id));
+      const members = sortMembers(this.tasks.filter((t) => !t.isGroupHeader && t.groupId === h.id), this.settings.sortMode);
       const block = members.length > 0 && members.every((m) => m.isDone) ? finished : active;
       block.push(h, ...members);
     }
-    const loose = sortMembers(this.tasks.filter((t) => !t.isGroupHeader && !t.groupId));
+    const loose = sortMembers(this.tasks.filter((t) => !t.isGroupHeader && !t.groupId), this.settings.sortMode);
     return [...active, ...loose, ...finished];
   }
 
@@ -340,23 +353,6 @@ export class Store {
     this.emit();
   }
 
-  /**
-   * Kéo task đổi chỗ trong cùng group (hoặc cùng vùng task lẻ). Chỉ đổi chỗ được giữa các task
-   * CÙNG mức ưu tiên và chưa xong — vì thứ tự giữa các mức luôn theo ưu tiên, đã xong theo thời điểm tick.
-   * Quy tắc hysteresis giống kéo group: đi xuống chỉ đổi khi qua nửa dưới dòng đích, đi lên khi qua nửa trên.
-   */
-  reorderOver(dragged: Task, target: Task, pointerInLowerHalf: boolean): boolean {
-    if (dragged === target || dragged.isGroupHeader || target.isGroupHeader) return false;
-    if (dragged.groupId !== target.groupId || dragged.isDone || target.isDone || dragged.quadrant !== target.quadrant) return false;
-    const from = this.tasks.indexOf(dragged), to = this.tasks.indexOf(target);
-    if (from < 0 || to < 0 || (from < to) !== pointerInLowerHalf) return false;
-    this.tasks.splice(from, 1);
-    this.tasks.splice(to, 0, dragged);
-    this.resort();
-    this.emit(false);
-    return true;
-  }
-
   toggleCollapse(header: Task): void {
     if (!header.isGroupHeader) return;
     header.isCollapsed = !header.isCollapsed;
@@ -413,6 +409,7 @@ export class Store {
 
   updateSettings(patch: Partial<Settings>): void {
     this.settings = { ...this.settings, ...patch };
+    if (patch.sortMode) this.resort();
     this.emit();
   }
 
@@ -451,12 +448,24 @@ export class Store {
   }
 }
 
-function sortMembers(items: Task[]): Task[] {
-  const rank = (t: Task) => (t.quadrant === 0 ? Infinity : t.quadrant);
+/** So sánh A–Z theo tiếng Việt, không phân biệt hoa/thường/dấu ở mức cơ bản. */
+const alpha = (a: Task, b: Task) => a.content.localeCompare(b.content, "vi", { sensitivity: "base" });
+
+/**
+ * Thứ tự trong một vùng (group hoặc task lẻ):
+ *  - chưa xong: theo `mode` — "priority": Eisenhower → giờ hẹn → A–Z; "time": giờ hẹn → Eisenhower → A–Z.
+ *    (Không có mức ưu tiên xếp sau; không có giờ hẹn xếp sau.)
+ *  - đã xong: xuống dưới, tick gần nhất ở trên.
+ */
+export function sortMembers(items: Task[], mode: "priority" | "time" = "priority"): Task[] {
+  const rank = (t: Task) => (t.quadrant === 0 ? 99 : t.quadrant);
+  const due = (t: Task) => t.dueAt ?? "9999"; // ISO giờ địa phương so sánh theo chuỗi được
+  const cmp = (x: number | string, y: number | string) => (x < y ? -1 : x > y ? 1 : 0);
   return [...items].sort((a, b) => {
     if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
-    if (!a.isDone) return rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1;
-    return (b.completedAt ?? "").localeCompare(a.completedAt ?? "");
+    if (a.isDone) return (b.completedAt ?? "").localeCompare(a.completedAt ?? "");
+    const k = mode === "time" ? cmp(due(a), due(b)) || cmp(rank(a), rank(b)) : cmp(rank(a), rank(b)) || cmp(due(a), due(b));
+    return k || alpha(a, b);
   });
 }
 

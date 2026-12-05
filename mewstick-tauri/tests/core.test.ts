@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Store, importLegacy } from "../src/core/store";
 import { parseInput } from "../src/core/parser";
 import { filterRows, fold } from "../src/core/search";
+import { nextDue } from "../src/core/recur";
 
 const names = (s: Store) => s.tasks.map((t) => t.content);
 
@@ -218,7 +219,7 @@ describe("lưu/đọc & nhập từ WPF", () => {
       { Id: "22222222-2222-2222-2222-222222222222", Content: "t", Quadrant: 1, GroupId: "11111111-1111-1111-1111-111111111111", CreatedAt: "2026-12-01T08:00:00.123+07:00", DueAt: "2026-12-05T09:30:00" },
     ]);
     const t = importLegacy(json);
-    const s = new Store({ version: 2, tasks: t, settings: { dark: false, pinned: false, autostart: false } });
+    const s = new Store({ version: 2, tasks: t, settings: { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true } });
     expect(names(s)).toEqual(["g", "t"]);
     expect(t[1].dueAt).toBe("2026-12-05T09:30:00");
     expect(t[1].createdAt).toBe("2026-12-01T08:00:00");
@@ -339,35 +340,6 @@ describe("group nâng cao", () => {
     expect(s2.groups()[0].hue).toBeNull();
     expect(new Store(JSON.parse(JSON.stringify(s.snapshot()))).groups()[0].hue).toBe(150);
   });
-  it("kéo đổi chỗ task cùng ưu tiên trong group, có hysteresis", () => {
-    const s = new Store();
-    const g = s.createEmptyGroup();
-    const a = s.addFromText("a -kq", { groupId: g.id })!, b = s.addFromText("b -kq", { groupId: g.id })!, c = s.addFromText("c -kq", { groupId: g.id })!;
-    expect(s.members(g).map((t) => t.content)).toEqual(["a", "b", "c"]);
-    expect(s.reorderOver(a, c, false)).toBe(false); // đi xuống nhưng chưa qua nửa dưới
-    expect(s.reorderOver(a, c, true)).toBe(true);
-    expect(s.members(g).map((t) => t.content)).toEqual(["b", "c", "a"]);
-    expect(s.reorderOver(a, b, false)).toBe(true); // đi lên qua nửa trên
-    expect(s.members(g).map((t) => t.content)).toEqual(["a", "b", "c"]);
-    // vẫn giữ nguyên sau khi sắp xếp lại / lưu rồi đọc
-    const s2 = new Store(JSON.parse(JSON.stringify(s.snapshot())));
-    expect(s2.members(s2.groups()[0]).map((t) => t.content)).toEqual(["a", "b", "c"]);
-  });
-  it("không đổi chỗ khác ưu tiên / khác group / đã xong", () => {
-    const s = new Store();
-    const g = s.createEmptyGroup();
-    const a = s.addFromText("a -gq", { groupId: g.id })!, b = s.addFromText("b -kq", { groupId: g.id })!, c = s.addFromText("c -gq")!;
-    expect(s.reorderOver(a, b, true)).toBe(false);
-    expect(s.reorderOver(a, c, true)).toBe(false);
-    s.toggleDone(b);
-    expect(s.reorderOver(b, a, false)).toBe(false);
-  });
-  it("task lẻ cùng ưu tiên đổi chỗ được", () => {
-    const s = new Store();
-    const a = s.addFromText("a")!, b = s.addFromText("b")!;
-    expect(s.reorderOver(a, b, true)).toBe(true);
-    expect(s.tasks.map((t) => t.content)).toEqual(["b", "a"]);
-  });
 });
 
 describe("parser: buổi trong ngày và giờ không cần dấu -", () => {
@@ -430,5 +402,118 @@ describe("chấm đỏ quá hạn", () => {
     expect(s.hasOverdue(now)).toBe(true);
     s.deleteTask(a);
     expect(s.hasOverdue(now)).toBe(false);
+  });
+});
+
+describe("sắp xếp: ưu tiên / giờ hẹn / A–Z", () => {
+  const order = (s: Store) => s.tasks.map((t) => t.content);
+  it("mặc định: Eisenhower trước, rồi giờ hẹn, rồi A–Z", () => {
+    const s = new Store();
+    s.addFromText("Zebra"); s.addFromText("Apple"); s.addFromText("Mận -gq -ngày 20"); s.addFromText("Cam -gq -ngày 10");
+    s.addFromText("Bưởi -gq"); s.addFromText("Dưa -kk -ngày 1"); s.addFromText("Ổi -ngày 5");
+    expect(order(s)).toEqual(["Cam", "Mận", "Bưởi", "Dưa", "Ổi", "Apple", "Zebra"]);
+  });
+  it("chế độ time: giờ hẹn trước rồi tới Eisenhower", () => {
+    const s = new Store();
+    s.updateSettings({ sortMode: "time" });
+    s.addFromText("Mận -gq -ngày 20"); s.addFromText("Cam -kk -ngày 10"); s.addFromText("Bưởi -gq"); s.addFromText("Táo"); s.addFromText("Ổi -ngày 10 -gq");
+    expect(order(s)).toEqual(["Ổi", "Cam", "Mận", "Bưởi", "Táo"]);
+    s.updateSettings({ sortMode: "priority" });
+    expect(order(s)).toEqual(["Ổi", "Mận", "Bưởi", "Cam", "Táo"]);
+  });
+  it("A–Z theo tiếng Việt, không phân biệt hoa thường", () => {
+    const s = new Store();
+    ["đào", "Cà chua", "ớt", "Ăn", "bánh"].forEach((t) => s.addFromText(t));
+    expect(order(s)).toEqual(["Ăn", "bánh", "Cà chua", "đào", "ớt"]);
+  });
+  it("trong group cũng sắp xếp như vậy", () => {
+    const s = new Store();
+    const g = s.createEmptyGroup();
+    ["c", "a -kk", "b -gq"].forEach((t) => s.addFromText(t, { groupId: g.id }));
+    expect(s.members(g).map((t) => t.content)).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("công việc lặp lại", () => {
+  const now = new Date(2026, 11, 5, 10, 0); // thứ bảy 05/12/2026
+  const p = (t: string) => parseInput(t, now);
+  it("nhận các dạng lặp", () => {
+    expect(p("a -hàng ngày").repeat).toEqual({ unit: "day", interval: 1 });
+    expect(p("a -mỗi ngày").repeat).toEqual({ unit: "day", interval: 1 });
+    expect(p("a -MỖI 2 TUẦN").repeat).toEqual({ unit: "week", interval: 2 });
+    expect(p("a -hang thang").repeat).toEqual({ unit: "month", interval: 1 });
+    expect(p("a -hàng năm").repeat).toEqual({ unit: "year", interval: 1 });
+    expect(p("a -mỗi thứ 2").repeat).toEqual({ unit: "week", interval: 1, weekday: 1 });
+    expect(p("a -hàng chủ nhật").repeat).toEqual({ unit: "week", interval: 1, weekday: 0 });
+    expect(p("a -hàng ngày").clean).toBe("a");
+    expect(p("hàng ngày tôi chạy").repeat).toBeNull(); // không có dấu -
+  });
+  it("ngày hẹn đầu tiên", () => {
+    expect(p("a -mỗi thứ 2").dueAt).toEqual(new Date(2026, 11, 7, 6, 0)); // thứ 2 sắp tới
+    expect(p("a -mỗi thứ 2 -9h").dueAt).toEqual(new Date(2026, 11, 7, 9, 0));
+    expect(p("a -hàng ngày").dueAt).toEqual(new Date(2026, 11, 6, 6, 0)); // 06:00 hôm nay đã qua -> mai
+    expect(p("a -hàng ngày -14h").dueAt).toEqual(new Date(2026, 11, 5, 14, 0)); // chưa qua -> hôm nay
+    expect(p("a -hàng tuần -ngày 20").dueAt).toEqual(new Date(2026, 11, 20, 6, 0)); // ngày cụ thể giữ nguyên
+  });
+  it("tick xong sinh bản kế tiếp, bản cũ thành lịch sử", () => {
+    const s = new Store();
+    const t = s.addFromText("Họp giao ban -hàng ngày -ngày 1 tháng 1 năm 2100 -9h")!;
+    s.toggleDone(t);
+    expect(s.tasks.filter((x) => x.content === "Họp giao ban")).toHaveLength(2);
+    const next = s.tasks.find((x) => !x.isDone && x.content === "Họp giao ban")!;
+    expect(next.dueAt).toBe("2100-01-02T09:00:00");
+    expect(next.repeat).toEqual({ unit: "day", interval: 1 });
+    expect(t.repeat).toBeNull();
+    s.undo();
+    expect(s.tasks.filter((x) => x.content === "Họp giao ban")).toHaveLength(1);
+  });
+  it("tính kỳ kế tiếp: tuần/tháng/năm, thứ trong tuần, cuối tháng, bù kỳ trễ", () => {
+    const n = new Date(2026, 0, 1);
+    expect(nextDue(new Date(2100, 0, 31, 8, 0), { unit: "month", interval: 1 }, n)).toEqual(new Date(2100, 1, 28, 8, 0));
+    expect(nextDue(new Date(2100, 0, 1, 8, 0), { unit: "week", interval: 2 }, n)).toEqual(new Date(2100, 0, 15, 8, 0));
+    expect(nextDue(new Date(2100, 0, 1, 8, 0), { unit: "year", interval: 1 }, n)).toEqual(new Date(2101, 0, 1, 8, 0));
+    // thứ 2 kế tiếp sau thứ 6 01/01/2100
+    expect(nextDue(new Date(2100, 0, 1, 8, 0), { unit: "week", interval: 1, weekday: 1 }, n)).toEqual(new Date(2100, 0, 4, 8, 0));
+    // quá hạn nhiều kỳ -> nhảy tới kỳ đầu tiên sau "bây giờ"
+    expect(nextDue(new Date(2026, 0, 1, 8, 0), { unit: "day", interval: 1 }, new Date(2026, 0, 10, 12, 0))).toEqual(new Date(2026, 0, 11, 8, 0));
+  });
+  it("rawText tái tạo mã lặp để sửa", () => {
+    const s = new Store();
+    const t = s.addFromText("Đi chợ -mỗi thứ 7 -8h")!;
+    expect(s.rawText(t)).toContain("-mỗi thứ 7");
+    s.editFromText(t, s.rawText(t));
+    expect(t.repeat).toEqual({ unit: "week", interval: 1, weekday: 6 });
+    s.editFromText(t, "Đi chợ -9h");
+    expect(t.repeat).toBeNull();
+  });
+});
+
+describe("hẹn tuần sau / cuối tuần / tháng sau", () => {
+  const now = new Date(2026, 11, 5, 10, 0); // thứ bảy 05/12/2026
+  const p = (t: string) => parseInput(t, now);
+  it("tuần sau = cùng thứ, 7 ngày nữa", () => {
+    expect(p("a -tuần sau").dueAt).toEqual(new Date(2026, 11, 12, 6, 0));
+    expect(p("a -TUẦN TỚI -9h").dueAt).toEqual(new Date(2026, 11, 12, 9, 0));
+    expect(p("a -tuan sau").dueAt).toEqual(new Date(2026, 11, 12, 6, 0));
+  });
+  it("thứ N tuần sau = thứ N của tuần kế tiếp (tuần bắt đầu thứ 2)", () => {
+    // hôm nay thứ bảy 05/12: tuần này thứ 2 = 30/11, nên thứ 2 của tuần sau = 07/12
+    expect(p("a -thứ 2 tuần sau").dueAt).toEqual(new Date(2026, 11, 7, 6, 0));
+    expect(p("a -thứ 6 tuần sau").dueAt).toEqual(new Date(2026, 11, 11, 6, 0));
+    expect(p("a -chủ nhật tuần sau").dueAt).toEqual(new Date(2026, 11, 13, 6, 0));
+    expect(p("a -thứ 4 tuần sau -chiều").clean).toBe("a");
+    expect(p("a -thứ 4 tuần sau -chiều").dueAt).toEqual(new Date(2026, 11, 9, 18, 0));
+  });
+  it("cuối tuần = thứ bảy (đang cuối tuần thì hôm nay); tháng sau", () => {
+    expect(p("a -cuối tuần").dueAt).toEqual(new Date(2026, 11, 5, 6, 0));
+    expect(parseInput("a -cuối tuần", new Date(2026, 11, 2, 10, 0)).dueAt).toEqual(new Date(2026, 11, 5, 6, 0)); // thứ tư
+    expect(p("a -tháng sau").dueAt).toEqual(new Date(2027, 0, 5, 6, 0));
+    expect(parseInput("a -tháng sau", new Date(2026, 0, 31, 10, 0)).dueAt).toEqual(new Date(2026, 1, 28, 6, 0));
+    expect(p("a -sáng tuần sau").dueAt).toEqual(new Date(2026, 11, 12, 6, 0));
+    expect(p("a -tối cuối tuần").dueAt).toEqual(new Date(2026, 11, 5, 19, 0));
+  });
+  it("không có dấu - thì không nhận", () => {
+    expect(p("họp tuần sau").dueAt).toBeNull();
+    expect(p("họp cuối tuần").dueAt).toBeNull();
   });
 });

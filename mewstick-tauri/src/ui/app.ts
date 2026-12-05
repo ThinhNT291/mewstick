@@ -2,6 +2,7 @@ import { Store, StatRange, importLegacy } from "../core/store";
 import { filterRows, fold } from "../core/search";
 import logoUrl from "../assets/logo.png";
 import { fromLocalIso, fmtDue, toLocalIso } from "../core/time";
+import { repeatLabel } from "../core/recur";
 import { QUADRANT_LABEL, Quadrant, RowView, Task, quadrantCode } from "../core/types";
 import * as platform from "../platform";
 import { DragController } from "./drag";
@@ -14,8 +15,9 @@ const PAGES = [
   { id: "settings", title: "Cài đặt", icon: "gear" },
 ] as const;
 
-/** Hue đi qua lại trong dải xanh 205°–265° (sóng tam giác, 12°/dòng) để màu khác nhau nhưng luôn cùng tông navy. */
-const rainbowHue = (i: number) => { const period = 10, k = i % (period * 2), t = k < period ? k : period * 2 - k; return 205 + t * 6; };
+/** Bảy sắc cầu vồng, bắt đầu bằng xanh navy (224°), rồi tím → hồng đỏ → cam → vàng → lục → lam; lặp lại sau 7 dòng. */
+const RAINBOW = [224, 275, 345, 25, 48, 140, 190];
+const rainbowHue = (i: number) => RAINBOW[i % RAINBOW.length];
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 
@@ -32,10 +34,14 @@ export class App {
   private drag!: DragController;
   private listEl!: HTMLElement;
   private root: HTMLElement;
+  /** Desktop (Tauri, không phải Android/iOS): ô tìm kiếm nằm trên thanh tiêu đề, tự co giãn chiều cao. `?desktop=1` để thử trên trình duyệt. */
+  private desktop = false;
+  private fitTimer = 0;
 
   constructor(root: HTMLElement, private store: Store) {
     this.root = root;
-    if (platform.isTauri() && !/Android|iPhone|iPad/i.test(navigator.userAgent)) root.classList.add("is-desktop");
+    this.desktop = (platform.isTauri() && !/Android|iPhone|iPad/i.test(navigator.userAgent)) || new URLSearchParams(location.search).has("desktop");
+    if (this.desktop) root.classList.add("is-desktop");
     this.buildShell();
     store.onChange(() => this.render());
     this.render();
@@ -43,14 +49,17 @@ export class App {
 
   // ============ Khung ============
   private buildShell(): void {
-    const nav = PAGES.map((p, i) => `<button class="navbtn" data-page="${i}" aria-label="${p.title}">${icon(p.icon)}<span>${p.title}</span></button>`).join("");
+    const nav = PAGES.map((p, i) => `<button class="navbtn" data-page="${i}" aria-label="${p.title}" title="${p.title}">${icon(p.icon)}<span>${p.title}</span></button>`).join("");
     this.root.innerHTML = `
       <div class="shell">
-        <aside class="sidebar"><div class="brand"><img src="${logoUrl}" alt="" />Mewstick</div>${nav}</aside>
+        <aside class="sidebar"><div class="brand"><img src="${logoUrl}" alt="" />Mtask</div>${nav}</aside>
         <div class="main">
           <header class="titlebar" data-tauri-drag-region>
-            <span class="title" data-tauri-drag-region>Mewstick</span>
-            <button class="iconbtn" id="search" title="Tìm kiếm (Ctrl+F)">${icon("search")}</button>
+            <img class="tb-logo" src="${logoUrl}" alt="" data-tauri-drag-region />
+            <span class="title" data-tauri-drag-region>Mtask</span>
+            <label class="tb-search" id="tbsearch">${icon("search")}<input id="tbinput" placeholder="Tìm kiếm (Ctrl+F)" autocomplete="off" /><span class="chip" id="tbcount"></span></label>
+            <span class="tb-spacer" data-tauri-drag-region></span>
+            <button class="iconbtn mobile-only" id="search" title="Tìm kiếm (Ctrl+F)">${icon("search")}</button>
             <button class="iconbtn" id="theme" title="Chuyển giao diện sáng / tối"></button>
             <button class="iconbtn desktop-only" id="pin" title="Ghim luôn trên cùng">${icon("pin")}</button>
             <button class="iconbtn desktop-only" id="hide" title="Ẩn xuống khay hệ thống">${icon("close")}</button>
@@ -91,7 +100,11 @@ export class App {
       e.preventDefault();
       this.openRowMenu(this.store.find(row.dataset.id!)!, e.clientX, e.clientY);
     });
+    const tb = $("#tbinput") as HTMLInputElement;
+    tb.addEventListener("input", () => { this.query = tb.value; if (this.page !== 0) { this.page = 0; this.render(); } else this.renderList(); });
+    tb.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this.closeSearch(); } });
     window.addEventListener("keydown", (e) => this.onKey(e));
+    new ResizeObserver(() => this.scheduleFit()).observe($("#composer"));
     this.setupPullToSearch($("#scroll"));
   }
 
@@ -104,7 +117,6 @@ export class App {
     $("#search").style.visibility = this.page === 0 ? "visible" : "hidden";
     this.root.querySelectorAll<HTMLElement>(".navbtn").forEach((b) => b.classList.toggle("sel", +b.dataset.page! === this.page));
     this.root.querySelectorAll<HTMLElement>(".page").forEach((p) => p.classList.toggle("active", +p.dataset.p! === this.page));
-    ($(".title") as HTMLElement).textContent = PAGES[this.page].title;
 
     if (this.page === 0) { this.renderComposer(); this.renderList(); }
     else if (this.page === 1) this.renderStats();
@@ -120,7 +132,7 @@ export class App {
       host.innerHTML = `
         <div class="field">
           <span id="target"></span>
-          <input id="newtask" placeholder="Gõ việc & Enter (kèm mã: -gq -14:30 -thứ 2 -ngày 25)" autocomplete="off" enterkeyhint="done" />
+          <input id="newtask" placeholder="Thêm việc… (mã: -gq -9h -mai -thứ 2)" autocomplete="off" enterkeyhint="done" />
           <button class="iconbtn" id="newgroup" title="Tạo group mới">${icon("folderplus")}</button>
           <button class="iconbtn" id="help" title="Hướng dẫn gõ tắt">${icon("help")}</button>
         </div>
@@ -169,6 +181,8 @@ export class App {
         <div style="margin-top:4px"><b>Ngày:</b> <code>-25/12</code> · <code>-25/12/27</code> · <code>-ngày 25 tháng 12 năm 2027</code> · <code>-ngày 25</code> (thiếu tháng/năm lấy hiện tại)</div>
         <div style="margin-top:4px"><b>Hôm nay / mai:</b> <code>-hôm nay</code> · <code>-mai</code> · <code>-ngày mốt</code> · <b>Buổi:</b> <code>-sáng mai</code> · <code>-chiều nay</code> · <code>-tối thứ 6</code> (không kèm giờ: sáng 6h, trưa 12h, chiều 18h, tối 19h; kèm giờ thì đổi sang 24h: <code>-chiều -3 giờ</code> = 15:00)</div>
         <div style="margin-top:4px"><b>Thứ:</b> <code>-thứ hai</code> … <code>-thứ bảy</code> · <code>-thứ 2</code> … <code>-thứ 7</code> · <code>-chủ nhật</code> (lần tới, không tính hôm nay)</div>
+        <div style="margin-top:4px"><b>Tuần sau:</b> <code>-tuần sau</code> · <code>-thứ 2 tuần sau</code> · <code>-cuối tuần</code> · <code>-tháng sau</code></div>
+        <div style="margin-top:4px"><b>Lặp lại:</b> <code>-hàng ngày</code> · <code>-mỗi 2 ngày</code> · <code>-hàng tuần</code> · <code>-mỗi thứ 2</code> · <code>-hàng tháng</code> · <code>-hàng năm</code> (tick xong sẽ tự tạo việc kế tiếp)</div>
         <div class="muted" style="margin-top:6px">Chỉ có giờ → hôm nay. Chỉ có ngày/thứ → 06:00. Ví dụ: <b>Họp nhóm -gq -thứ 6 -14 giờ 30 phút</b></div></div>`;
     } else extra.innerHTML = "";
   }
@@ -196,6 +210,25 @@ export class App {
     input.focus();
   }
 
+  // ============ Tự co giãn chiều cao cửa sổ (desktop) ============
+  /** Cửa sổ cao vừa đúng số việc hiện có (tối đa 10 việc; ít hơn thì co lại). */
+  private scheduleFit(): void {
+    if (!this.desktop || !this.store.settings.autoFit || this.page !== 0 || this.drag?.active) return;
+    clearTimeout(this.fitTimer);
+    this.fitTimer = window.setTimeout(() => this.fit(), 180);
+  }
+
+  private fit(): void {
+    if (this.activeQuery().trim() || this.drag.active || this.page !== 0) return;
+    const rows = [...this.listEl.children].filter((el) => el.classList.contains("row")) as HTMLElement[];
+    const n = Math.min(10, rows.length);
+    const content = n ? rows[n - 1].offsetTop + rows[n - 1].offsetHeight - rows[0].offsetTop : 76;
+    const scroller = $("#scroll");
+    const chrome = innerHeight - scroller.clientHeight; // tiêu đề + ô nhập + panel đang mở + (bottom bar)
+    const want = Math.round(Math.min(Math.max(chrome + content + 14, 140), screen.availHeight - 40));
+    if (Math.abs(want - innerHeight) > 3) void platform.setWindowHeight(want);
+  }
+
   focusComposer(): void { this.page = 0; this.render(); ($("#newtask") as HTMLInputElement).focus(); }
 
   // ============ Danh sách ============
@@ -206,16 +239,17 @@ export class App {
 
     const dragged = this.drag?.active ?? null;
     const all = this.store.rows();
-    const q = this.searchOpen ? this.query.trim() : "";
+    const q = this.activeQuery().trim();
     this.drag.disabled = !!q; // đang tìm kiếm thì tắt kéo thả
     const rows = (q ? filterRows(all, q) : all).filter((r) => !r.hidden && !(dragged?.isGroup && r.task.groupId === dragged.id));
     const frag = document.createDocumentFragment();
-    rows.forEach((r, i) => frag.appendChild(this.rowEl(r, dragged?.id === r.task.id, i)));
+    let rb = 0; // đếm riêng các dòng chưa đặt ưu tiên: dòng đầu tiên luôn là navy
+    rows.forEach((r) => frag.appendChild(this.rowEl(r, dragged?.id === r.task.id, r.task.isGroupHeader || r.task.quadrant ? 0 : rb++)));
     list.replaceChildren(frag);
     const dt = dragged && !dragged.isGroup ? this.store.find(dragged.id) : null;
     if (dt?.groupId) list.insertAdjacentHTML("beforeend", `<div class="dropout" data-dropout>Thả vào đây để đưa ra khỏi group</div>`);
     if (!rows.length && !dt?.groupId) list.innerHTML = q ? `<div class="empty">Không tìm thấy “${esc(q)}”.</div>` : `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
-    const cnt = document.getElementById("searchcount"); if (cnt) cnt.textContent = q ? `${rows.filter((r) => !r.task.isGroupHeader).length} kết quả` : "";
+    const cnt = document.getElementById(this.desktop ? "tbcount" : "searchcount"); if (cnt) cnt.textContent = q ? `${rows.filter((r) => !r.task.isGroupHeader).length} kết quả` : "";
 
     // FLIP: dòng nào đổi chỗ thì trượt từ vị trí cũ về vị trí mới.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -226,6 +260,7 @@ export class App {
         if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
       });
     }
+    this.scheduleFit();
     const input = list.querySelector<HTMLInputElement>("input.edit");
     if (input && document.activeElement !== input) { input.focus(); input.select(); }
   }
@@ -254,7 +289,9 @@ export class App {
       el.className = `row task${q}${!t.quadrant ? " rainbow" : ""}${t.groupId ? " member" : ""}${t.isDone ? " done" : ""}${isDragging ? " dragging" : ""}`;
       el.innerHTML = `<button class="check" data-act="done" role="checkbox" aria-checked="${t.isDone}" aria-label="Hoàn thành">${icon("check")}</button>
         ${content}
+        ${t.repeat ? `<span class="chip" title="Lặp lại">${icon("repeat")}${repeatLabel(t.repeat)}</span>` : ""}
         ${due ? `<button class="chip due${late ? " late" : ""}" data-act="remind" title="Sửa nhắc hẹn">${icon("clock")}${fmtDue(due)}</button>` : ""}
+        <button class="more trash" data-act="trash" title="Xóa" aria-label="Xóa">${icon("trash")}</button>
         <button class="more" data-act="menu" aria-label="Tuỳ chọn">${icon("more")}</button>`;
     }
     const input = el.querySelector<HTMLInputElement>("input.edit");
@@ -278,6 +315,7 @@ export class App {
     const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
     if (act === "menu") { const b = target.closest("button")!.getBoundingClientRect(); this.openRowMenu(t, b.right, b.bottom); }
     else if (act === "addto") this.setTarget(t);
+    else if (act === "trash") { this.store.deleteTask(t); this.toast("Đã xóa task", () => this.store.undo()); }
     else if (act === "done") this.store.toggleDone(t);
     else if (act === "remind") this.openReminder(t);
     else if (t.isGroupHeader && this.editingId !== t.id) this.store.toggleCollapse(t);
@@ -409,7 +447,16 @@ export class App {
 
   // ============ Tìm kiếm ============
   /** Hiện thanh tìm kiếm, trỏ vào ô nhập (Ctrl+F, Ctrl+Alt+F, nút kính lúp, hoặc vuốt xuống ở đầu danh sách). */
+  /** Từ khoá đang lọc: desktop = nội dung ô trên thanh tiêu đề; mobile = thanh tìm khi đang mở. */
+  private activeQuery(): string { return this.desktop || this.searchOpen ? this.query : ""; }
+
   openSearch(): void {
+    if (this.desktop) {
+      this.page = 0; this.render();
+      const tb = $("#tbinput") as HTMLInputElement;
+      tb.focus(); tb.select();
+      return;
+    }
     this.page = 0;
     this.searchOpen = true;
     this.renderSearchbar();
@@ -419,6 +466,11 @@ export class App {
   }
 
   private closeSearch(): void {
+    if (this.desktop) {
+      this.query = ""; ($("#tbinput") as HTMLInputElement).value = ""; ($("#tbinput") as HTMLInputElement).blur();
+      this.render();
+      return;
+    }
     this.searchOpen = false;
     this.query = "";
     this.renderSearchbar();
@@ -427,8 +479,8 @@ export class App {
 
   private renderSearchbar(): void {
     const bar = $("#searchbar");
-    bar.hidden = !this.searchOpen;
-    if (!this.searchOpen) { bar.innerHTML = ""; return; }
+    bar.hidden = !this.searchOpen || this.desktop;
+    if (!this.searchOpen || this.desktop) { bar.innerHTML = ""; return; }
     if (bar.querySelector("input")) return;
     bar.innerHTML = `<div class="field">${icon("search")}
       <input id="searchinput" placeholder="Tìm việc hoặc tên group (không cần gõ dấu)" autocomplete="off" enterkeyhint="search" value="${esc(this.query)}" />
@@ -442,7 +494,7 @@ export class App {
 
   /** Làm đậm phần khớp từ khoá (so khớp không dấu nhưng vẫn giữ nguyên chữ gốc). */
   private hl(text: string): string {
-    const q = this.searchOpen ? fold(this.query).split(/\s+/).filter(Boolean) : [];
+    const q = fold(this.activeQuery()).split(/\s+/).filter(Boolean);
     if (!q.length) return esc(text);
     // fold giữ nguyên độ dài khi chuỗi đã NFC và chỉ có dấu dựng sẵn; nếu lệch thì bỏ làm nổi để không sai vị trí.
     const folded = fold(text.normalize("NFC"));
@@ -521,7 +573,10 @@ export class App {
     const sw = (id: string, on: boolean) => `<button class="switch" role="switch" id="${id}" aria-checked="${on}"></button>`;
     host.innerHTML = `<div class="pagehead">Cài đặt</div>
       <div class="setrow"><div class="grow">Giao diện tối<small>Chuyển giữa sáng và tối</small></div>${sw("s-dark", s.dark)}</div>
+      <div class="setrow"><div class="grow">Thứ tự sắp xếp<small>${s.sortMode === "priority" ? "Mức Eisenhower → giờ hẹn → A–Z" : "Giờ hẹn → mức Eisenhower → A–Z"}</small></div>
+        <div class="seg"><button data-sort="priority" class="${s.sortMode === "priority" ? "sel" : ""}">Ưu tiên</button><button data-sort="time" class="${s.sortMode === "time" ? "sel" : ""}">Giờ hẹn</button></div></div>
       <div class="desktop-section">
+        <div class="setrow"><div class="grow">Tự co giãn chiều cao<small>Cửa sổ vừa khít số việc hiện có, tối đa 10 việc</small></div>${sw("s-fit", s.autoFit)}</div>
         <div class="setrow"><div class="grow">Ghim luôn trên cùng<small>Cửa sổ luôn nằm trên các ứng dụng khác</small></div>${sw("s-pin", s.pinned)}</div>
         <div class="setrow"><div class="grow">Khởi động cùng Windows</div>${sw("s-auto", s.autostart)}</div>
         <div class="pagehead" style="margin-top:18px">Phím tắt</div>
@@ -541,6 +596,8 @@ export class App {
       <div class="setrow"><div class="grow">Nhập dữ liệu<small>Chọn file sao lưu của bản này, hoặc tasks.json của bản WPF (%AppData%\\Mewstick\\tasks.json). Chỉ thêm các mục chưa có, không ghi đè.</small></div>
         <button class="btn" id="import">Chọn file</button><input type="file" id="file" accept=".json" hidden /></div>`;
     $("#s-dark").addEventListener("click", () => this.store.updateSettings({ dark: !s.dark }));
+    host.querySelectorAll<HTMLElement>("[data-sort]").forEach((b) => b.addEventListener("click", () => this.store.updateSettings({ sortMode: b.dataset.sort as "priority" | "time" })));
+    host.querySelector("#s-fit")?.addEventListener("click", () => this.store.updateSettings({ autoFit: !s.autoFit }));
     host.querySelector("#s-pin")?.addEventListener("click", () => void this.setPinned(!s.pinned));
     host.querySelector("#s-auto")?.addEventListener("click", async () => {
       const on = await platform.setAutostart(!s.autostart);

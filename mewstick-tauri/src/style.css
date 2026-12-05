@@ -46,14 +46,25 @@ svg.ic { width: 20px; height: 20px; flex: none; }
   .shell { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
   .sidebar { display: none; }
   .bottombar { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--nav-bg); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
-  .bottombar .navbtn { flex-direction: column; gap: 2px; padding: 8px 2px 6px; font-size: 11px; border-radius: 0; justify-content: center; }
+  .bottombar .navbtn { flex-direction: column; padding: 12px 2px 11px; border-radius: 0; justify-content: center; }
+  .bottombar .navbtn span { display: none; } /* thu nhỏ: chỉ hiện icon (tên nằm ở title/aria-label) */
+  .bottombar .navbtn svg.ic { width: 24px; height: 24px; }
   .bottombar .navbtn.sel { background: none; color: var(--accent); }
   .bottombar .navbtn.sel::after { content: ""; position: absolute; top: 0; left: 25%; right: 25%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
 }
 
 /* ===== Thanh tiêu đề ===== */
+.tb-logo { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+.titlebar .title { flex: none; margin-right: 6px; }
+.tb-spacer { flex: 1; min-width: 24px; align-self: stretch; }
+.tb-search { display: none; align-items: center; gap: 6px; flex: 0 1 220px; min-width: 100px; height: 28px; padding: 0 8px; border-radius: 8px; background: var(--surface2); color: var(--muted); border: 1px solid transparent; }
+.tb-search:focus-within { border-color: var(--accent); background: var(--surface); }
+.tb-search svg.ic { width: 15px; height: 15px; }
+.tb-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); user-select: text; -webkit-user-select: text; }
+.is-desktop .tb-search { display: flex; }
+.is-desktop .mobile-only { display: none; }
 .titlebar { display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 14px; min-height: 36px; padding-top: max(4px, env(safe-area-inset-top)); border-bottom: 1px solid var(--border); background: var(--surface); }
-.titlebar .title { font-weight: 700; flex: 1; }
+.titlebar .title { font-weight: 700; }
 .iconbtn { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); }
 .iconbtn:hover { background: var(--surface2); color: var(--text); }
 .iconbtn.on { color: var(--accent); background: var(--surface2); }
@@ -96,9 +107,9 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .row { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 4px 6px 10px; background: var(--surface); border-bottom: 1px solid var(--border); position: relative; touch-action: pan-y; }
 .row.task { border-left: 4px solid transparent; background: color-mix(in srgb, var(--c, transparent) 8%, var(--surface)); border-left-color: var(--c, transparent); }
 .row.p1 { --c: var(--p1); } .row.p2 { --c: var(--p2); } .row.p3 { --c: var(--p3); } .row.p4 { --c: var(--p4); }
-/* Dòng chưa đặt ưu tiên: cùng dải xanh navy với nền (hue 205–265), sáng hơn nền một chút, đổi dần theo dòng. */
-.row.rainbow { background: hsl(var(--h) 55% 98%); border-left-color: hsl(var(--h) 50% 62%); }
-:root[data-theme="dark"] .row.rainbow { background: hsl(var(--h) 32% 17%); border-left-color: hsl(var(--h) 45% 52%); }
+/* Dòng chưa đặt ưu tiên: bảy sắc cầu vồng lần lượt theo dòng, màu đầu là xanh navy (hue trong app.ts: RAINBOW). */
+.row.rainbow { background: hsl(var(--h) 72% 94%); border-left-color: hsl(var(--h) 60% 42%); }
+:root[data-theme="dark"] .row.rainbow { background: hsl(var(--h) 36% 21%); border-left-color: hsl(var(--h) 52% 56%); }
 .row.member { margin-left: 14px; }
 .row.done .content { text-decoration: line-through; color: var(--muted); }
 .row.done { opacity: .78; }
@@ -189,3 +200,9 @@ body.quick { background: var(--surface); }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
 .swatch { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; }
 .swatch.sel { border-color: var(--text); }
+
+/* ===== Xóa nhanh khi rê chuột ===== */
+.row .trash { width: 0; opacity: 0; overflow: hidden; transition: width .16s ease, opacity .16s ease; color: var(--danger); }
+.row:hover .trash, .row .trash:focus-visible { width: 30px; opacity: 1; }
+.row .trash:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); }
+@media (hover: none) { .row .trash { display: none; } }

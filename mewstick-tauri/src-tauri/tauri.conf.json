@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mewstick",
+  "productName": "Mtask",
   "version": "2.0.0",
   "identifier": "io.github.thinhnt291.mewstick",
   "build": {
@@ -14,11 +14,11 @@
     "windows": [
       {
         "label": "main",
-        "title": "Mewstick",
+        "title": "Mtask",
         "width": 420,
         "height": 640,
         "minWidth": 300,
-        "minHeight": 360,
+        "minHeight": 120,
         "decorations": false,
         "resizable": true,
         "visible": true
@@ -53,5 +53,6 @@
         "headerImage": "installer/header.bmp"
       }
     }
-  }
+  },
+  "mainBinaryName": "Mtask"
 }

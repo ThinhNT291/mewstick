@@ -42,3 +42,10 @@
 - Tray cần `TrayIconBuilder::with_id("main")` mới đổi được icon sau này (`app.tray_by_id`). `Image::from_bytes` cần feature `image-png` của tauri.
 - Overlay icon trên taskbar (`set_overlay_icon`) chỉ có trên Windows và chỉ hiện khi nút taskbar đang hiện; khi cửa sổ ẩn xuống khay thì dựa vào icon khay. Phần `cfg(windows)` KHÔNG được `cargo check` trên Linux kiểm tra → xem kết quả CI Windows.
 - Icon nhỏ (taskbar/tray) phải: nền đặc, nét dày, tile gần sát mép; vòng/chi tiết mảnh sẽ biến mất ở 16–32px.
+
+## Đổi tên sản phẩm (Tauri)
+- Đổi `productName` + `mainBinaryName` (tên exe) trong `tauri.conf.json`; giữ nguyên `identifier` nếu muốn giữ thư mục dữ liệu (`%AppData%\<identifier>`). Cargo package name có thể giữ nguyên.
+- Tên trong menu khay/tooltip/tiêu đề cửa sổ/`index.html` là chuỗi riêng — tìm toàn bộ bằng grep.
+
+## Co giãn cửa sổ
+- Đo nội dung bằng offset của dòng, không dùng `window.innerHeight` làm đầu vào của chính nó (tránh vòng lặp); chỉ gọi `setSize` khi lệch > 3px.

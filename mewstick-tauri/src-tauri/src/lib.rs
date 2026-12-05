@@ -40,7 +40,7 @@ async fn open_quick(app: AppHandle) -> Result<(), String> {
     }
     let (w, h) = (380.0, 60.0);
     let win = WebviewWindowBuilder::new(&app, "quick", WebviewUrl::App("index.html?quick=1".into()))
-        .title("Thêm nhanh")
+        .title("Mtask - Thêm nhanh")
         .inner_size(w, h)
         .resizable(false)
         .decorations(false)
@@ -143,13 +143,13 @@ pub fn run() {
             })
             .setup(|app| {
                 let quick = MenuItem::with_id(app, "quick-add", "Thêm nhanh", true, None::<&str>)?;
-                let show = MenuItem::with_id(app, "show", "Mở Mewstick", true, None::<&str>)?;
+                let show = MenuItem::with_id(app, "show", "Mở Mtask", true, None::<&str>)?;
                 let quit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
                 let menu = Menu::with_items(app, &[&quick, &show, &quit])?;
 
                 TrayIconBuilder::with_id("main")
                     .icon(app.default_window_icon().unwrap().clone())
-                    .tooltip("Mewstick")
+                    .tooltip("Mtask")
                     .menu(&menu)
                     .show_menu_on_left_click(false)
                     .on_menu_event(|app, event| match event.id.as_ref() {
@@ -183,5 +183,5 @@ pub fn run() {
 
     builder
         .run(tauri::generate_context!())
-        .expect("không chạy được Mewstick");
+        .expect("không chạy được Mtask");
 }

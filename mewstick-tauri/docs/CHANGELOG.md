@@ -47,3 +47,13 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Parser: `9h`, `21h`, `10h30`, `9 giờ` nhận cả khi không có dấu `-`; thêm buổi `-sáng/-trưa/-chiều/-tối/-đêm` (+ nay/mai/mốt/thứ…), giờ mặc định theo buổi, đổi 12h→24h khi kèm giờ. 46 test.
 - Icon mới: ô vuông trắng + dấu tick xanh lá dày, không vòng tròn; áp dụng cho app, tray, installer, sidebar.
 - Chấm đỏ trên icon khay và taskbar (Windows overlay) khi có việc quá giờ chưa tick.
+
+## 2.0.0-alpha.9 — Mtask
+- Đổi tên thành **Mtask** (cửa sổ, khay, bộ cài, exe `Mtask.exe`).
+- Việc lặp lại; hẹn `-tuần sau`, `-thứ N tuần sau`, `-cuối tuần`, `-tháng sau`.
+- Sắp xếp: Eisenhower → giờ hẹn → A–Z (hoặc giờ hẹn trước, chọn trong Cài đặt); bỏ xếp tay.
+- Rê chuột: thùng rác trượt ra, xóa 1 click (có Hoàn tác).
+- Giao diện sáng có dải 7 sắc cầu vồng bắt đầu từ navy (cả giao diện tối); thanh dưới chỉ icon khi thu nhỏ.
+- Thanh tiêu đề: logo + Mtask + ô tìm kiếm (desktop), phím tìm kiếm nhảy vào ô; bỏ nút kính lúp trên desktop.
+- Tự co giãn chiều cao cửa sổ theo số việc (tối đa 10).
+- 56 test.

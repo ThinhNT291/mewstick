@@ -29,7 +29,7 @@ async function boot(): Promise<void> {
   // Nhắc hẹn: kiểm tra mỗi 30 giây.
   const check = () => {
     for (const t of store.dueTasks()) {
-      void platform.notify("Mewstick — đến giờ rồi", t.content);
+      void platform.notify("Mtask — đến giờ rồi", t.content);
       store.markNotified(t);
     }
   };
