@@ -1,6 +1,10 @@
+import { getLang } from "../i18n";
 import { Repeat } from "./types";
 
 const UNIT_VI: Record<Repeat["unit"], string> = { day: "ngày", week: "tuần", month: "tháng", year: "năm" };
+const UNIT_EN: Record<Repeat["unit"], string> = { day: "day", week: "week", month: "month", year: "year" };
+const EN_WD = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const EN_FIXED: Record<Repeat["unit"], string> = { day: "daily", week: "weekly", month: "monthly", year: "yearly" };
 
 /** Thêm n tháng, giữ ngày trong tháng; tháng ngắn hơn thì lùi về ngày cuối tháng (31/1 + 1 tháng = 28/2). */
 export function addMonths(d: Date, n: number): Date {
@@ -33,10 +37,14 @@ export function nextDue(due: Date, r: Repeat, now: Date = new Date()): Date {
 }
 
 /** Tên ngày trong tuần để hiển thị: 1 -> "thứ 2", 0 -> "chủ nhật". */
-export function weekdayLabel(w: number): string { return w === 0 ? "chủ nhật" : `thứ ${w + 1}`; }
+export function weekdayLabel(w: number): string { return getLang() === "en" ? EN_WD[w] : w === 0 ? "chủ nhật" : `thứ ${w + 1}`; }
 
 /** Mô tả ngắn cho chip / ô sửa: "hàng ngày", "mỗi 2 tuần", "mỗi thứ 2". */
 export function repeatLabel(r: Repeat): string {
+  if (getLang() === "en") {
+    if (r.unit === "week" && r.weekday !== undefined) return `every ${weekdayLabel(r.weekday)}`;
+    return r.interval > 1 ? `every ${r.interval} ${UNIT_EN[r.unit]}s` : EN_FIXED[r.unit];
+  }
   if (r.unit === "week" && r.weekday !== undefined) return `mỗi ${weekdayLabel(r.weekday)}`;
   return r.interval > 1 ? `mỗi ${r.interval} ${UNIT_VI[r.unit]}` : `hàng ${UNIT_VI[r.unit]}`;
 }

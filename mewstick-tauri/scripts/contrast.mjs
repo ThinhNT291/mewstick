@@ -16,14 +16,14 @@ const pairs = (t) => [
   ...[1, 2, 3, 4].map((i) => [`thanh ưu tiên ${i} / thẻ`, t[`p${i}`], t.surface, 3]),
   ["danger / thẻ", t.danger, t.surface, 4.5],
 ];
-// Màu group do người dùng chọn (khớp openHue trong ui/app.ts): chữ trắng trên hsl(h 60% 28%) → hsl(h 56% 32%)
+// Màu group do người dùng chọn (khớp openHue trong ui/app.ts): chữ trắng trên hsl(h 52% 33%) → hsl(h 48% 35%)
 const hsl = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join(""); };
 let bad = 0;
 const RAINBOW = [224, 275, 345, 25, 48, 140, 190]; // khớp RAINBOW trong ui/app.ts
 for (const [name, t, sat, l] of [["sáng", light, 72, 94], ["tối", dark, 36, 21]]) for (const [k, h] of RAINBOW.entries()) {
   const r = ratio(t.text, hsl(h, sat, name === "tối" ? 18 + k * 1.7 : l)); const ok = r >= 4.5; if (!ok) bad++; console.log(`${ok ? "OK  " : "LOW "} ${r.toFixed(2).padStart(5)} (>=4.5)  chữ / dòng cầu vồng hue ${h} (${name})`);
 }
-for (const h of [224, 190, 150, 38, 345, 265, 210]) for (const [s2, l2] of [[60, 28], [56, 32]]) {
+for (const h of [224, 190, 150, 38, 345, 265, 210]) for (const [s2, l2] of [[52, 33], [48, 35]]) {
   const r = ratio("#ffffff", hsl(h, s2, l2)); const ok = r >= 4.5; if (!ok) bad++; console.log(`${ok ? "OK  " : "LOW "} ${r.toFixed(2).padStart(5)} (>=4.5)  chữ trắng / group hue ${h} (${s2}%,${l2}%)`);
 }
 for (const [name, t] of [["SÁNG", light], ["TỐI", dark]]) {

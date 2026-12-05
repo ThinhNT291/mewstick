@@ -220,7 +220,7 @@ describe("lưu/đọc & nhập từ WPF", () => {
       { Id: "22222222-2222-2222-2222-222222222222", Content: "t", Quadrant: 1, GroupId: "11111111-1111-1111-1111-111111111111", CreatedAt: "2026-12-01T08:00:00.123+07:00", DueAt: "2026-12-05T09:30:00" },
     ]);
     const t = importLegacy(json);
-    const s = new Store({ version: 2, tasks: t, settings: { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true, remindBefore: 0 } });
+    const s = new Store({ version: 2, tasks: t, settings: { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true, lang: "vi", remindBefore: 0 } });
     expect(names(s)).toEqual(["g", "t"]);
     expect(t[1].dueAt).toBe("2026-12-05T09:30:00");
     expect(t[1].createdAt).toBe("2026-12-01T08:00:00");
@@ -568,5 +568,67 @@ describe("ghi chú, hoãn, nhắc trước, hôm nay", () => {
     const d = s.addFromText("xong rồi")!; s.setDue(d, new Date(2026, 11, 5, 7, 0)); s.toggleDone(d);
     expect(filterToday(s.rows(), NOW).map((r) => r.task.content).sort()).toEqual(["quá hạn", "tối nay"]);
     expect(s.overdueTasks(NOW).map((t) => t.content)).toEqual(["quá hạn"]);
+  });
+});
+
+describe("mã tiếng Anh", () => {
+  const NOW = new Date(2026, 11, 5, 9, 0); // thứ bảy 05/12/2026
+  const d = (s: string) => parseInput(s, NOW);
+  it("ưu tiên, hôm nay/mai, giờ am/pm", () => {
+    const a = d("Call -p1 -tomorrow -3pm");
+    expect(a.clean).toBe("Call");
+    expect(a.quadrant).toBe(1);
+    expect(a.dueAt).toEqual(new Date(2026, 11, 6, 15, 0));
+    expect(d("x -9:30am -today").dueAt).toEqual(new Date(2026, 11, 5, 9, 30));
+    expect(d("x -12am -today").dueAt).toEqual(new Date(2026, 11, 5, 0, 0));
+  });
+  it("thứ, tuần sau, cuối tuần, buổi", () => {
+    expect(d("x -mon").dueAt).toEqual(new Date(2026, 11, 7, 6, 0));
+    expect(d("x -monday next week").dueAt).toEqual(new Date(2026, 11, 7, 6, 0));
+    expect(d("x -next week").dueAt).toEqual(new Date(2026, 11, 12, 6, 0));
+    expect(d("x -next month").dueAt).toEqual(new Date(2027, 0, 5, 6, 0));
+    expect(d("x -evening -tomorrow").dueAt).toEqual(new Date(2026, 11, 6, 19, 0));
+  });
+  it("lặp lại", () => {
+    expect(d("x -daily").repeat).toEqual({ unit: "day", interval: 1 });
+    expect(d("x -every 2 weeks").repeat).toEqual({ unit: "week", interval: 2 });
+    expect(d("x -every fri").repeat).toEqual({ unit: "week", interval: 1, weekday: 5 });
+    expect(d("x -every fri").clean).toBe("x");
+  });
+});
+
+describe("ghim và ngôn ngữ", () => {
+  it("việc lẻ ghim lên trên cả group; việc trong group chỉ lên đầu group", () => {
+    const s = new Store();
+    const a = s.addFromText("A")!, b = s.addFromText("B")!, c = s.addFromText("C")!, d = s.addFromText("D")!;
+    const g = s.createGroup(a)!;
+    s.moveToGroup(b, g);
+    s.moveToGroup(c, g); // group: A,B,C (A..C theo A–Z)
+    s.togglePin(c);
+    expect(names(s)).toEqual([g.content, "C", "A", "B", "D"]);
+    s.togglePin(d);
+    expect(names(s)[0]).toBe("D"); // việc lẻ ghim: trên cùng
+    s.togglePin(d);
+    expect(names(s)[0]).toBe(g.content);
+  });
+  it("tick xong thì bỏ qua ghim (xuống dưới như việc đã xong)", () => {
+    const s = new Store();
+    const a = s.addFromText("A")!, b = s.addFromText("B")!;
+    s.togglePin(b); s.toggleDone(b);
+    expect(names(s)).toEqual(["A", "B"]);
+  });
+  it("tiếng Anh: nhãn lặp và rawText parse lại được", async () => {
+    const { setLang } = await import("../src/i18n");
+    const { repeatLabel } = await import("../src/core/recur");
+    setLang("en");
+    try {
+      expect(repeatLabel({ unit: "week", interval: 1, weekday: 1 })).toBe("every mon");
+      expect(repeatLabel({ unit: "day", interval: 3 })).toBe("every 3 days");
+      const s = new Store();
+      const t = s.addFromText("x -every 2 weeks -9am -tomorrow")!;
+      const t2 = s.addFromText(s.rawText(t))!;
+      expect(t2.repeat).toEqual({ unit: "week", interval: 2 });
+      expect(t2.dueAt).toBe(t.dueAt);
+    } finally { setLang("vi"); }
   });
 });

@@ -7,12 +7,13 @@ import { QUADRANT_LABEL, Quadrant, RowView, Task, quadrantCode } from "../core/t
 import * as platform from "../platform";
 import { DragController } from "./drag";
 import { icon } from "./icons";
+import { L, getLang, setLang } from "../i18n";
 
 const PAGES = [
-  { id: "tasks", title: "Công việc", icon: "tasks" },
-  { id: "stats", title: "Thống kê", icon: "stats" },
-  { id: "deleted", title: "Đã xóa", icon: "trash" },
-  { id: "settings", title: "Cài đặt", icon: "gear" },
+  { id: "tasks", title: () => L("Công việc", "Tasks"), icon: "tasks" },
+  { id: "stats", title: () => L("Thống kê", "Stats"), icon: "stats" },
+  { id: "deleted", title: () => L("Đã xóa", "Deleted"), icon: "trash" },
+  { id: "settings", title: () => L("Cài đặt", "Settings"), icon: "gear" },
 ] as const;
 
 /** Bảy sắc cầu vồng, bắt đầu bằng xanh navy (224°), rồi tím → hồng đỏ → cam → vàng → lục → lam; lặp lại sau 7 dòng. */
@@ -38,9 +39,12 @@ export class App {
   /** Desktop (Tauri, không phải Android/iOS): ô tìm kiếm nằm trên thanh tiêu đề, tự co giãn chiều cao. `?desktop=1` để thử trên trình duyệt. */
   private desktop = false;
   private fitTimer = 0;
+  private bound = false; // listener toàn cục chỉ gắn một lần (buildShell có thể chạy lại khi đổi ngôn ngữ)
+  private resizeObs?: ResizeObserver;
 
   constructor(root: HTMLElement, private store: Store) {
     this.root = root;
+    setLang(store.settings.lang);
     this.desktop = (platform.isTauri() && !/Android|iPhone|iPad/i.test(navigator.userAgent)) || new URLSearchParams(location.search).has("desktop");
     if (this.desktop) root.classList.add("is-desktop");
     this.buildShell();
@@ -50,7 +54,7 @@ export class App {
 
   // ============ Khung ============
   private buildShell(): void {
-    const nav = PAGES.map((p, i) => `<button class="navbtn" data-page="${i}" aria-label="${p.title}" title="${p.title}">${icon(p.icon)}<span>${p.title}</span></button>`).join("");
+    const nav = PAGES.map((p, i) => `<button class="navbtn" data-page="${i}" aria-label="${p.title()}" title="${p.title()}">${icon(p.icon)}<span>${p.title()}</span></button>`).join("");
     this.root.innerHTML = `
       <div class="shell">
         <aside class="sidebar"><div class="brand"><img src="${logoUrl}" alt="" />Mtask</div>${nav}</aside>
@@ -58,12 +62,13 @@ export class App {
           <header class="titlebar" data-tauri-drag-region>
             <img class="tb-logo" src="${logoUrl}" alt="" data-tauri-drag-region />
             <span class="title" data-tauri-drag-region>Mtask</span>
-            <label class="tb-search" id="tbsearch">${icon("search")}<input id="tbinput" placeholder="Tìm kiếm (Ctrl+F)" autocomplete="off" /><span class="chip" id="tbcount"></span></label>
+            <label class="tb-search" id="tbsearch">${icon("search")}<input id="tbinput" placeholder="${L("Tìm kiếm (Ctrl+F)", "Search (Ctrl+F)")}" autocomplete="off" /><span class="chip" id="tbcount"></span></label>
             <span class="tb-spacer" data-tauri-drag-region></span>
-            <button class="iconbtn mobile-only" id="search" title="Tìm kiếm (Ctrl+F)">${icon("search")}</button>
-            <button class="iconbtn" id="theme" title="Chuyển giao diện sáng / tối"></button>
-            <button class="iconbtn desktop-only" id="pin" title="Ghim luôn trên cùng">${icon("pin")}</button>
-            <button class="iconbtn desktop-only" id="hide" title="Ẩn xuống khay hệ thống">${icon("close")}</button>
+            <button class="iconbtn mobile-only" id="search" title="${L("Tìm kiếm (Ctrl+F)", "Search (Ctrl+F)")}">${icon("search")}</button>
+            <button class="iconbtn" id="lang"></button>
+            <button class="iconbtn" id="theme" title="${L("Chuyển giao diện sáng / tối", "Switch light / dark theme")}"></button>
+            <button class="iconbtn desktop-only" id="pin" title="${L("Ghim cửa sổ luôn trên cùng", "Keep window on top")}">${icon("pin")}</button>
+            <button class="iconbtn desktop-only" id="hide" title="${L("Ẩn xuống khay hệ thống", "Hide to system tray")}">${icon("close")}</button>
           </header>
           <section class="page" data-p="0">
             <div class="composer" id="composer"></div>
@@ -79,12 +84,13 @@ export class App {
       </div>
       <div id="layer"></div>`;
 
-    this.root.addEventListener("click", (e) => {
+    if (!this.bound) this.root.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
       const nb = t.closest<HTMLElement>(".navbtn");
       if (nb) { this.page = +nb.dataset.page!; this.render(); return; }
       if (t.closest("#search")) this.searchOpen ? this.closeSearch() : this.openSearch();
       else if (t.closest("#theme")) this.store.updateSettings({ dark: !this.store.settings.dark });
+      else if (t.closest("#lang")) this.switchLang();
       else if (t.closest("#pin")) this.setPinned(!this.store.settings.pinned);
       else if (t.closest("#hide")) void platform.hideWindow();
     });
@@ -106,15 +112,30 @@ export class App {
     const tb = $("#tbinput") as HTMLInputElement;
     tb.addEventListener("input", () => { this.query = tb.value; if (this.page !== 0) { this.page = 0; this.render(); } else this.renderList(); });
     tb.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this.closeSearch(); } });
-    window.addEventListener("keydown", (e) => this.onKey(e));
-    new ResizeObserver(() => this.scheduleFit()).observe($("#composer"));
+    if (!this.bound) window.addEventListener("keydown", (e) => this.onKey(e));
+    this.resizeObs?.disconnect();
+    this.resizeObs = new ResizeObserver(() => this.scheduleFit());
+    this.resizeObs.observe($("#composer"));
+    this.bound = true;
     this.setupPullToSearch($("#scroll"));
+  }
+
+  /** Đổi ngôn ngữ: lưu cài đặt, dựng lại khung (mọi chuỗi trong HTML tĩnh) rồi vẽ lại. */
+  private switchLang(): void {
+    const next = getLang() === "vi" ? "en" : "vi";
+    setLang(next);
+    this.store.updateSettings({ lang: next }); // emit -> render() cũ chạy với chuỗi mới
+    this.pendingText = null;
+    this.buildShell();
+    ($("#tbinput") as HTMLInputElement).value = this.query;
+    this.render();
   }
 
   render(): void {
     const s = this.store.settings;
     document.documentElement.dataset.theme = s.dark ? "dark" : "light";
     $("#theme").innerHTML = icon(s.dark ? "sun" : "moon");
+    const lg = $("#lang"); lg.textContent = getLang() === "vi" ? "EN" : "VI"; lg.title = L("Switch to English", "Chuyển sang tiếng Việt");
     $("#pin").classList.toggle("on", s.pinned);
     $("#search").classList.toggle("on", this.searchOpen);
     $("#search").style.visibility = this.page === 0 ? "visible" : "hidden";
@@ -135,9 +156,9 @@ export class App {
       host.innerHTML = `
         <div class="field">
           <span id="target"></span>
-          <input id="newtask" placeholder="Thêm việc… (mã: -gq -9h -mai -thứ 2)" autocomplete="off" enterkeyhint="done" />
-          <button class="iconbtn" id="newgroup" title="Tạo group mới">${icon("folderplus")}</button>
-          <button class="iconbtn" id="help" title="Hướng dẫn gõ tắt">${icon("help")}</button>
+          <input id="newtask" placeholder="${L("Thêm việc… (mã: -gq -9h -mai -thứ 2)", "Add a task… (codes: -p1 -9am -tomorrow -mon)")}" autocomplete="off" enterkeyhint="done" />
+          <button class="iconbtn" id="newgroup" title="${L("Tạo group mới", "New group")}">${icon("folderplus")}</button>
+          <button class="iconbtn" id="help" title="${L("Hướng dẫn gõ tắt", "Shortcode help")}">${icon("help")}</button>
         </div>
         <div id="extra"></div>`;
       input = $("#newtask", host) as HTMLInputElement;
@@ -156,7 +177,7 @@ export class App {
   private renderTarget(): void {
     const g = this.targetGroupId ? this.store.groups().find((h) => h.id === this.targetGroupId) : null;
     if (!g) this.targetGroupId = null;
-    $("#target").innerHTML = g ? `<span class="chip targetchip">${icon("folder")}${esc(g.content)}<button id="cleartarget" title="Bỏ chọn group" aria-label="Bỏ chọn group">${icon("close")}</button></span>` : "";
+    $("#target").innerHTML = g ? `<span class="chip targetchip">${icon("folder")}${esc(g.content)}<button id="cleartarget" title="${L("Bỏ chọn group", "Clear group")}" aria-label="${L("Bỏ chọn group", "Clear group")}">${icon("close")}</button></span>` : "";
   }
 
   /** Chọn group đích cho ô nhập: việc mới sẽ vào thẳng group này. */
@@ -170,15 +191,26 @@ export class App {
     const extra = $("#extra");
     if (this.pendingText !== null) {
       extra.innerHTML = `<div class="panel">
-        <h4>Chọn mức ưu tiên <span class="muted">— Enter lần nữa để thêm không cần mã</span></h4>
+        <h4>${L("Chọn mức ưu tiên", "Choose a priority")} <span class="muted">— ${L("Enter lần nữa để thêm không cần mã", "press Enter again to add without one")}</span></h4>
         <div class="pick">
-          ${([1, 2, 3, 4] as Quadrant[]).map((q) => `<button data-q="${q}" style="--c:var(--p${q})">${QUADRANT_LABEL[q]}<small>-${quadrantCode(q)}</small></button>`).join("")}
+          ${([1, 2, 3, 4] as Quadrant[]).map((q) => `<button data-q="${q}" style="--c:var(--p${q})">${QUADRANT_LABEL(q)}<small>-${quadrantCode(q)}</small></button>`).join("")}
         </div>
-        <div class="timefields"><span class="muted">Hẹn giờ (tuỳ chọn):</span>
+        <div class="timefields"><span class="muted">${L("Hẹn giờ (tuỳ chọn):", "Due (optional):")}</span>
           <input type="date" id="pd" /><input type="time" id="pt" /></div></div>`;
       extra.querySelectorAll<HTMLElement>("[data-q]").forEach((b) => b.addEventListener("click", () => this.submitNew(+b.dataset.q! as Quadrant)));
     } else if (this.showHelp) {
-      extra.innerHTML = `<div class="panel"><h4>Gõ tắt (mã nào cũng bắt đầu bằng dấu <code>-</code>, không phân biệt hoa/thường)</h4>
+      extra.innerHTML = getLang() === "en"
+        ? `<div class="panel"><h4>Shortcodes (every code starts with <code>-</code>, case-insensitive; Vietnamese codes work too)</h4>
+        <div><code>-p1</code> Urgent &amp; Important · <code>-p2</code> Important · <code>-p3</code> Urgent · <code>-p4</code> Low <span class="muted">(or <code>-gq -kq -gk -kk</code>)</span></div>
+        <div style="margin-top:6px"><b>Time (24h):</b> <code>-14:30</code> · <code>-9am</code> · <code>-9:30pm</code> · <code>9h</code> · <code>10h30</code></div>
+        <div style="margin-top:4px"><b>Date:</b> <code>-25/12</code> · <code>-25/12/27</code> · <code>-25/12/2027</code> (missing parts default to now)</div>
+        <div style="margin-top:4px"><b>Today / tomorrow:</b> <code>-today</code> · <code>-tomorrow</code> · <b>Part of day:</b> <code>-morning</code> · <code>-afternoon</code> · <code>-evening</code> (no time: morning 6h, noon 12h, afternoon 18h, evening 19h; with a time it converts: <code>-afternoon -3h</code> = 15:00)</div>
+        <div style="margin-top:4px"><b>Weekday:</b> <code>-mon</code> … <code>-sun</code> (next occurrence, never today) · <code>-mon next week</code></div>
+        <div style="margin-top:4px"><b>Later:</b> <code>-next week</code> · <code>-weekend</code> · <code>-next month</code></div>
+        <div style="margin-top:4px"><b>Repeat:</b> <code>-daily</code> · <code>-every 2 days</code> · <code>-weekly</code> · <code>-every mon</code> · <code>-monthly</code> · <code>-yearly</code> (ticking creates the next one)</div>
+        <div style="margin-top:4px"><b>Note:</b> <code>// anything</code> after the task text</div>
+        <div class="muted" style="margin-top:6px">Time only → today. Date/weekday only → 06:00. Example: <b>Team meeting -p1 -fri -2:30pm // room 4</b></div></div>`
+        : `<div class="panel"><h4>Gõ tắt (mã nào cũng bắt đầu bằng dấu <code>-</code>, không phân biệt hoa/thường)</h4>
         <div><code>-gq</code> Gấp &amp; Quan trọng · <code>-kq</code> Quan trọng · <code>-gk</code> Gấp · <code>-kk</code> Còn lại</div>
         <div style="margin-top:6px"><b>Giờ (24h):</b> <code>-14:30</code> · <code>-8 giờ 5 phút</code> · <code>9h</code> · <code>21h</code> · <code>10h30</code> <span class="muted">(9h/21h/10h30/9 giờ không cần dấu <code>-</code>)</span></div>
         <div style="margin-top:4px"><b>Ngày:</b> <code>-25/12</code> · <code>-25/12/27</code> · <code>-ngày 25 tháng 12 năm 2027</code> · <code>-ngày 25</code> (thiếu tháng/năm lấy hiện tại)</div>
@@ -186,6 +218,7 @@ export class App {
         <div style="margin-top:4px"><b>Thứ:</b> <code>-thứ hai</code> … <code>-thứ bảy</code> · <code>-thứ 2</code> … <code>-thứ 7</code> · <code>-chủ nhật</code> (lần tới, không tính hôm nay)</div>
         <div style="margin-top:4px"><b>Tuần sau:</b> <code>-tuần sau</code> · <code>-thứ 2 tuần sau</code> · <code>-cuối tuần</code> · <code>-tháng sau</code></div>
         <div style="margin-top:4px"><b>Lặp lại:</b> <code>-hàng ngày</code> · <code>-mỗi 2 ngày</code> · <code>-hàng tuần</code> · <code>-mỗi thứ 2</code> · <code>-hàng tháng</code> · <code>-hàng năm</code> (tick xong sẽ tự tạo việc kế tiếp)</div>
+        <div style="margin-top:4px"><b>Ghi chú:</b> <code>// nội dung</code> sau tên việc</div>
         <div class="muted" style="margin-top:6px">Chỉ có giờ → hôm nay. Chỉ có ngày/thứ → 06:00. Ví dụ: <b>Họp nhóm -gq -thứ 6 -14 giờ 30 phút</b></div></div>`;
     } else extra.innerHTML = "";
   }
@@ -251,10 +284,10 @@ export class App {
     rows.forEach((r) => frag.appendChild(this.rowEl(r, dragged?.id === r.task.id, r.task.isGroupHeader || r.task.quadrant ? 0 : rb++)));
     list.replaceChildren(frag);
     const dt = dragged && !dragged.isGroup ? this.store.find(dragged.id) : null;
-    if (dt?.groupId) list.insertAdjacentHTML("beforeend", `<div class="dropout" data-dropout>Thả vào đây để đưa ra khỏi group</div>`);
-    if (!rows.length && !dt?.groupId) list.innerHTML = q ? `<div class="empty">Không tìm thấy “${esc(q)}”.</div>` : this.todayOnly ? `<div class="empty">Hôm nay không còn việc nào đến hạn 🎉</div>` : `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
+    if (dt?.groupId) list.insertAdjacentHTML("beforeend", `<div class="dropout" data-dropout>${L("Thả vào đây để đưa ra khỏi group", "Drop here to take it out of the group")}</div>`);
+    if (!rows.length && !dt?.groupId) list.innerHTML = q ? `<div class="empty">${L("Không tìm thấy", "No results for")} “${esc(q)}”.</div>` : this.todayOnly ? `<div class="empty">${L("Hôm nay không còn việc nào đến hạn 🎉", "Nothing due today 🎉")}</div>` : `<div class="empty">${L("Chưa có việc nào. Gõ ở ô phía trên để thêm.", "No tasks yet. Type above to add one.")}</div>`;
     this.renderStrip();
-    const cnt = document.getElementById(this.desktop ? "tbcount" : "searchcount"); if (cnt) cnt.textContent = q ? `${rows.filter((r) => !r.task.isGroupHeader).length} kết quả` : "";
+    const cnt = document.getElementById(this.desktop ? "tbcount" : "searchcount"); if (cnt) cnt.textContent = q ? `${rows.filter((r) => !r.task.isGroupHeader).length} ${L("kết quả", "results")}` : "";
 
     // FLIP: dòng nào đổi chỗ thì trượt từ vị trí cũ về vị trí mới.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -279,12 +312,12 @@ export class App {
       : `<span class="content">${this.hl(t.content)}${t.note && !t.isGroupHeader ? `<small class="note">${this.hl(t.note)}</small>` : ""}</span>`;
     if (t.isGroupHeader) {
       el.className = `row group${t.isCollapsed ? " collapsed" : ""}${r.groupDone ? " gdone" : ""}${isDragging ? " dragging" : ""}`;
-      el.title = "Bấm để thu gọn/mở rộng · kéo task vào đây · kéo tiêu đề để di chuyển cả group";
-      if (t.hue !== null) { el.style.setProperty("--gb1", `hsl(${t.hue} 60% 28%)`); el.style.setProperty("--gb2", `hsl(${t.hue} 56% 32%)`); }
+      el.title = L("Bấm để thu gọn/mở rộng · kéo task vào đây · kéo tiêu đề để di chuyển cả group", "Click to collapse/expand · drop tasks here · drag the header to move the group");
+      if (t.hue !== null) { el.style.setProperty("--gb1", `hsl(${t.hue} 52% 33%)`); el.style.setProperty("--gb2", `hsl(${t.hue} 48% 35%)`); }
       el.innerHTML = `<span class="chev" data-act="toggle">${icon("chev")}</span>${content}
         ${r.progress ? `<span class="badge">${r.groupDone ? icon("check") : ""}${r.progress}</span>` : ""}
-        <button class="more" data-act="addto" title="Thêm việc vào group này" aria-label="Thêm việc vào group này">${icon("plus")}</button>
-        <button class="more" data-act="menu" aria-label="Tuỳ chọn">${icon("more")}</button>`;
+        <button class="more" data-act="addto" title="${L("Thêm việc vào group này", "Add a task to this group")}" aria-label="${L("Thêm việc vào group này", "Add a task to this group")}">${icon("plus")}</button>
+        <button class="more" data-act="menu" aria-label="${L("Tuỳ chọn", "Options")}">${icon("more")}</button>`;
     } else {
       const q = t.quadrant ? ` p${t.quadrant}` : "";
       const due = t.dueAt ? fromLocalIso(t.dueAt) : null;
@@ -292,12 +325,13 @@ export class App {
       // Task chưa đặt ưu tiên: mỗi dòng lệch 18° hue so với dòng trước (như bản WPF) cho dải màu chuyển dần.
       if (!t.quadrant) { el.style.setProperty("--h", String(rainbowHue(index))); el.style.setProperty("--k", String(index % RAINBOW.length)); }
       el.className = `row task${q}${!t.quadrant ? " rainbow" : ""}${t.groupId ? " member" : ""}${t.isDone ? " done" : ""}${isDragging ? " dragging" : ""}`;
-      el.innerHTML = `<button class="check" data-act="done" role="checkbox" aria-checked="${t.isDone}" aria-label="Hoàn thành">${icon("check")}</button>
+      el.innerHTML = `<button class="check" data-act="done" role="checkbox" aria-checked="${t.isDone}" aria-label="${L("Hoàn thành", "Done")}">${icon("check")}</button>
         ${content}
-        ${t.repeat ? `<span class="chip" title="Lặp lại">${icon("repeat")}${repeatLabel(t.repeat)}</span>` : ""}
-        ${due ? `<button class="chip due${late ? " late" : ""}" data-act="remind" title="Sửa nhắc hẹn">${icon("clock")}${fmtDue(due)}</button>` : ""}
-        <button class="more trash" data-act="trash" title="Xóa" aria-label="Xóa">${icon("trash")}</button>
-        <button class="more" data-act="menu" aria-label="Tuỳ chọn">${icon("more")}</button>`;
+        ${t.pinned && !t.isDone ? `<span class="pinmark" title="${L("Đã ghim", "Pinned")}">${icon("bookmark")}</span>` : ""}
+        ${t.repeat ? `<span class="chip" title="${L("Lặp lại", "Repeats")}">${icon("repeat")}${repeatLabel(t.repeat)}</span>` : ""}
+        ${due ? `<button class="chip due${late ? " late" : ""}" data-act="remind" title="${L("Sửa nhắc hẹn", "Edit reminder")}">${icon("clock")}${fmtDue(due)}</button>` : ""}
+        <button class="more trash" data-act="trash" title="${L("Xóa", "Delete")}" aria-label="${L("Xóa", "Delete")}">${icon("trash")}</button>
+        <button class="more" data-act="menu" aria-label="${L("Tuỳ chọn", "Options")}">${icon("more")}</button>`;
     }
     const input = el.querySelector<HTMLInputElement>("input.edit");
     if (input) {
@@ -313,7 +347,7 @@ export class App {
   private snooze(ts: Task[], by: number | "tomorrow"): void {
     this.store.pushUndo();
     for (const t of ts) this.store.snooze(t, by);
-    this.toast(ts.length > 1 ? `Đã hoãn ${ts.length} việc` : "Đã hoãn", () => this.store.undo());
+    this.toast(ts.length > 1 ? L(`Đã hoãn ${ts.length} việc`, `Snoozed ${ts.length} tasks`) : L("Đã hoãn", "Snoozed"), () => this.store.undo());
   }
 
   /** Dải trên danh sách: bộ lọc "Hôm nay" + việc đang quá hạn (hoãn hàng loạt). */
@@ -325,9 +359,9 @@ export class App {
     const show = todayN > 0 || this.todayOnly;
     el.hidden = !show;
     if (!show) { el.innerHTML = ""; return; }
-    el.innerHTML = `<button class="chip todaychip${this.todayOnly ? " on" : ""}" data-strip="today" aria-pressed="${this.todayOnly}">${icon("clock")}Hôm nay · ${todayN}</button>
-      ${over.length ? `<span class="overtxt">${over.length} việc đến hạn</span>
-        <button class="chip snz" data-strip="10">Hoãn 10 phút</button><button class="chip snz" data-strip="60">1 giờ</button><button class="chip snz" data-strip="mai">Sang mai</button>` : ""}`;
+    el.innerHTML = `<button class="chip todaychip${this.todayOnly ? " on" : ""}" data-strip="today" aria-pressed="${this.todayOnly}">${icon("clock")}${L("Hôm nay", "Today")} · ${todayN}</button>
+      ${over.length ? `<span class="overtxt">${over.length} ${L("việc đến hạn", over.length === 1 ? "task due" : "tasks due")}</span>
+        <button class="chip snz" data-strip="10">${L("Hoãn 10 phút", "Snooze 10 min")}</button><button class="chip snz" data-strip="60">${L("1 giờ", "1 hour")}</button><button class="chip snz" data-strip="mai">${L("Sang mai", "Tomorrow")}</button>` : ""}`;
   }
 
   private onStripClick(e: MouseEvent): void {
@@ -347,7 +381,7 @@ export class App {
     const act = target.closest<HTMLElement>("[data-act]")?.dataset.act;
     if (act === "menu") { const b = target.closest("button")!.getBoundingClientRect(); this.openRowMenu(t, b.right, b.bottom); }
     else if (act === "addto") this.setTarget(t);
-    else if (act === "trash") { this.store.deleteTask(t); this.toast("Đã xóa task", () => this.store.undo()); }
+    else if (act === "trash") { this.store.deleteTask(t); this.toast(L("Đã xóa task", "Task deleted"), () => this.store.undo()); }
     else if (act === "done") this.store.toggleDone(t);
     else if (act === "remind") this.openReminder(t);
     else if (t.isGroupHeader && this.editingId !== t.id) this.store.toggleCollapse(t);
@@ -379,44 +413,45 @@ export class App {
     const s = this.store;
     this.openMenu(x, y, (m) => {
       if (t.isGroupHeader) {
-        this.item(m, t.isCollapsed ? "Mở rộng" : "Thu gọn", () => s.toggleCollapse(t));
-        this.item(m, "Thêm việc vào group này", () => this.setTarget(t));
-        this.item(m, "Đổi tên group", () => this.beginEdit(t.id));
-        this.item(m, "Đổi màu group…", () => this.openHue(t));
+        this.item(m, t.isCollapsed ? L("Mở rộng", "Expand") : L("Thu gọn", "Collapse"), () => s.toggleCollapse(t));
+        this.item(m, L("Thêm việc vào group này", "Add a task to this group"), () => this.setTarget(t));
+        this.item(m, L("Đổi tên group", "Rename group"), () => this.beginEdit(t.id));
+        this.item(m, L("Đổi màu group…", "Group color…"), () => this.openHue(t));
         const mem = s.members(t);
-        if (mem.length) this.item(m, mem.every((x) => x.isDone) ? "Bỏ hoàn thành tất cả" : "Hoàn thành tất cả", () => s.setGroupDone(t, !mem.every((x) => x.isDone)));
-        this.item(m, "Gỡ group (giữ lại các task)", () => s.ungroup(t));
+        if (mem.length) this.item(m, mem.every((x) => x.isDone) ? L("Bỏ hoàn thành tất cả", "Mark all not done") : L("Hoàn thành tất cả", "Mark all done"), () => s.setGroupDone(t, !mem.every((x) => x.isDone)));
+        this.item(m, L("Gỡ group (giữ lại các task)", "Ungroup (keep the tasks)"), () => s.ungroup(t));
         if (s.groups().length > 1) {
           this.sep(m);
-          this.item(m, "Thu gọn tất cả group", () => s.setAllCollapsed(true));
-          this.item(m, "Mở rộng tất cả group", () => s.setAllCollapsed(false));
+          this.item(m, L("Thu gọn tất cả group", "Collapse all groups"), () => s.setAllCollapsed(true));
+          this.item(m, L("Mở rộng tất cả group", "Expand all groups"), () => s.setAllCollapsed(false));
         }
         this.sep(m);
-        this.item(m, "Xóa group (và các task bên trong)", () => this.confirm(`Xóa group "${t.content}" và các task bên trong?`, () => { s.deleteGroup(t); this.toast("Đã xóa group", () => s.undo()); }), "danger");
+        this.item(m, L("Xóa group (và các task bên trong)", "Delete group (and its tasks)"), () => this.confirm(L(`Xóa group "${t.content}" và các task bên trong?`, `Delete group "${t.content}" and the tasks inside it?`), () => { s.deleteGroup(t); this.toast(L("Đã xóa group", "Group deleted"), () => s.undo()); }), "danger");
         return;
       }
-      this.item(m, "Sửa", () => this.beginEdit(t.id));
-      this.item(m, "Đặt nhắc hẹn", () => this.openReminder(t));
-      this.item(m, "Đổi mức ưu tiên", () => this.openPriority(t));
+      if (!this.desktop) this.item(m, L("Sửa", "Edit"), () => this.beginEdit(t.id)); // desktop: bấm đúp để sửa
+      if (!t.isDone) this.item(m, t.pinned ? L("Bỏ ghim", "Unpin") : t.groupId ? L("Ghim lên đầu group", "Pin to top of group") : L("Ghim lên đầu", "Pin to top"), () => s.togglePin(t));
+      this.item(m, L("Đặt nhắc hẹn", "Set reminder"), () => this.openReminder(t));
+      this.item(m, L("Đổi mức ưu tiên", "Change priority"), () => this.openPriority(t));
       if (t.dueAt && !t.isDone) {
         this.sep(m);
-        this.item(m, "Hoãn 10 phút", () => this.snooze([t], 10));
-        this.item(m, "Hoãn 1 giờ", () => this.snooze([t], 60));
-        this.item(m, "Hoãn sang mai", () => this.snooze([t], "tomorrow"));
+        this.item(m, L("Hoãn 10 phút", "Snooze 10 minutes"), () => this.snooze([t], 10));
+        this.item(m, L("Hoãn 1 giờ", "Snooze 1 hour"), () => this.snooze([t], 60));
+        this.item(m, L("Hoãn sang mai", "Snooze until tomorrow"), () => this.snooze([t], "tomorrow"));
       }
       this.sep(m);
-      this.item(m, "Create group", () => { const h = s.createGroup(t); if (h) this.beginEdit(h.id); });
+      this.item(m, L("Tạo group", "Create group"), () => { const h = s.createGroup(t); if (h) this.beginEdit(h.id); });
       const others = s.groups().filter((g) => g.id !== t.groupId);
-      if (others.length) this.item(m, t.groupId ? "Move to group…" : "Add to group…", () => this.openGroupPicker(t, x, y));
-      if (t.groupId) this.item(m, "Remove from group", () => s.moveToGroup(t, null));
+      if (others.length) this.item(m, t.groupId ? L("Chuyển sang group…", "Move to group…") : L("Thêm vào group…", "Add to group…"), () => this.openGroupPicker(t, x, y));
+      if (t.groupId) this.item(m, L("Đưa ra khỏi group", "Remove from group"), () => s.moveToGroup(t, null));
       this.sep(m);
-      this.item(m, "Xóa", () => { s.deleteTask(t); this.toast("Đã xóa task", () => s.undo()); }, "danger");
+      this.item(m, L("Xóa", "Delete"), () => { s.deleteTask(t); this.toast("Đã xóa task", () => s.undo()); }, "danger");
     });
   }
 
   private openGroupPicker(t: Task, x: number, y: number): void {
     this.openMenu(x, y, (m) => {
-      m.insertAdjacentHTML("beforeend", `<div class="label">Chọn group</div>`);
+      m.insertAdjacentHTML("beforeend", `<div class="label">${L("Chọn group", "Choose group")}</div>`);
       for (const g of this.store.groups().filter((g) => g.id !== t.groupId)) this.item(m, g.content, () => this.store.moveToGroup(t, g));
     });
   }
@@ -428,32 +463,32 @@ export class App {
   }
 
   private confirm(msg: string, ok: () => void): void {
-    const d = this.dialog(`<h3>${esc(msg)}</h3><div class="actions"><button class="btn" id="no">Hủy</button><button class="btn primary" id="yes">Đồng ý</button></div>`);
+    const d = this.dialog(`<h3>${esc(msg)}</h3><div class="actions"><button class="btn" id="no">${L("Hủy", "Cancel")}</button><button class="btn primary" id="yes">${L("Đồng ý", "OK")}</button></div>`);
     $("#no", d).addEventListener("click", () => this.closeLayer());
     $("#yes", d).addEventListener("click", () => { this.closeLayer(); ok(); });
   }
 
   private openHue(h: Task): void {
     const hues = [224, 190, 150, 38, 345, 265, 210];
-    const d = this.dialog(`<h3>Màu group</h3><div class="swatches">
-      ${hues.map((x) => `<button class="swatch${h.hue === x ? " sel" : ""}" data-h="${x}" style="background:linear-gradient(135deg,hsl(${x} 60% 28%),hsl(${x} 56% 32%))" aria-label="Màu ${x}"></button>`).join("")}</div>
-      <div class="actions"><button class="btn" data-h="">Mặc định</button></div>`);
+    const d = this.dialog(`<h3>${L("Màu group", "Group color")}</h3><div class="swatches">
+      ${hues.map((x) => `<button class="swatch${h.hue === x ? " sel" : ""}" data-h="${x}" style="background:linear-gradient(135deg,hsl(${x} 52% 33%),hsl(${x} 48% 35%))" aria-label="${L("Màu", "Color")} ${x}"></button>`).join("")}</div>
+      <div class="actions"><button class="btn" data-h="">${L("Mặc định", "Default")}</button></div>`);
     d.querySelectorAll<HTMLElement>("[data-h]").forEach((b) => b.addEventListener("click", () => { this.closeLayer(); this.store.setGroupHue(h, b.dataset.h ? +b.dataset.h : null); }));
   }
 
   private openPriority(t: Task): void {
-    const d = this.dialog(`<h3>Mức ưu tiên</h3><div class="pick">
-      ${([1, 2, 3, 4] as Quadrant[]).map((q) => `<button data-q="${q}" style="--c:var(--p${q})">${QUADRANT_LABEL[q]}<small>-${quadrantCode(q)}</small></button>`).join("")}</div>
-      <div class="actions"><button class="btn" data-q="0">Bỏ ưu tiên</button></div>`);
+    const d = this.dialog(`<h3>${L("Mức ưu tiên", "Priority")}</h3><div class="pick">
+      ${([1, 2, 3, 4] as Quadrant[]).map((q) => `<button data-q="${q}" style="--c:var(--p${q})">${QUADRANT_LABEL(q)}<small>-${quadrantCode(q)}</small></button>`).join("")}</div>
+      <div class="actions"><button class="btn" data-q="0">${L("Bỏ ưu tiên", "Clear priority")}</button></div>`);
     d.querySelectorAll<HTMLElement>("[data-q]").forEach((b) => b.addEventListener("click", () => { this.closeLayer(); this.store.setQuadrant(t, +b.dataset.q! as Quadrant); }));
   }
 
   private openReminder(t: Task): void {
     const due = t.dueAt ? fromLocalIso(t.dueAt) : null;
     const iso = due ? toLocalIso(due) : "";
-    const d = this.dialog(`<h3>Nhắc hẹn</h3>
+    const d = this.dialog(`<h3>${L("Nhắc hẹn", "Reminder")}</h3>
       <div class="timefields"><input type="date" id="rd" value="${iso.slice(0, 10)}" /><input type="time" id="rt" value="${iso.slice(11, 16)}" /></div>
-      <div class="actions"><button class="btn danger" id="clr">Xóa hẹn</button><button class="btn" id="cn">Hủy</button><button class="btn primary" id="sv">Lưu</button></div>`);
+      <div class="actions"><button class="btn danger" id="clr">${L("Xóa hẹn", "Clear")}</button><button class="btn" id="cn">${L("Hủy", "Cancel")}</button><button class="btn primary" id="sv">${L("Lưu", "Save")}</button></div>`);
     $("#cn", d).addEventListener("click", () => this.closeLayer());
     $("#clr", d).addEventListener("click", () => { this.closeLayer(); this.store.setDue(t, null); });
     $("#sv", d).addEventListener("click", () => {
@@ -475,7 +510,7 @@ export class App {
     el.append(msg);
     if (undo) {
       const b = document.createElement("button");
-      b.textContent = "Hoàn tác";
+      b.textContent = L("Hoàn tác", "Undo");
       b.addEventListener("click", () => { undo(); el.remove(); });
       el.append(b);
     }
@@ -521,9 +556,9 @@ export class App {
     if (!this.searchOpen || this.desktop) { bar.innerHTML = ""; return; }
     if (bar.querySelector("input")) return;
     bar.innerHTML = `<div class="field">${icon("search")}
-      <input id="searchinput" placeholder="Tìm việc hoặc tên group (không cần gõ dấu)" autocomplete="off" enterkeyhint="search" value="${esc(this.query)}" />
+      <input id="searchinput" placeholder="${L("Tìm việc hoặc tên group (không cần gõ dấu)", "Search tasks or groups")}" autocomplete="off" enterkeyhint="search" value="${esc(this.query)}" />
       <span class="chip" id="searchcount"></span>
-      <button class="iconbtn" id="searchclose" title="Đóng (Esc)">${icon("close")}</button></div>`;
+      <button class="iconbtn" id="searchclose" title="${L("Đóng (Esc)", "Close (Esc)")}">${icon("close")}</button></div>`;
     const input = $("#searchinput", bar) as HTMLInputElement;
     input.addEventListener("input", () => { this.query = input.value; this.renderList(); });
     input.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this.closeSearch(); } });
@@ -567,7 +602,7 @@ export class App {
     else if (mod && !e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); this.focusComposer(); }
     else if (mod && !e.altKey && e.key.toLowerCase() === "z" && !typing) {
       e.preventDefault();
-      this.toast(this.store.undo() ? "Đã hoàn tác" : "Không có gì để hoàn tác");
+      this.toast(this.store.undo() ? L("Đã hoàn tác", "Undone") : L("Không có gì để hoàn tác", "Nothing to undo"));
     } else if (e.key === "/" && !typing && !mod) { e.preventDefault(); this.openSearch(); }
   }
 
@@ -575,27 +610,27 @@ export class App {
   private renderStats(): void {
     const data = this.store.stats(this.statRange);
     const max = Math.max(1, ...data.map((b) => b.unfinished + b.finished));
-    const ranges: Array<[StatRange, string]> = [["day", "Ngày"], ["week", "Tuần"], ["month", "Tháng"]];
+    const ranges: Array<[StatRange, string]> = [["day", L("Ngày", "Day")], ["week", L("Tuần", "Week")], ["month", L("Tháng", "Month")]];
     const host = $("#stats");
-    host.innerHTML = `<div class="pagehead">Thống kê task</div>
+    host.innerHTML = `<div class="pagehead">${L("Thống kê task", "Task stats")}</div>
       <div class="seg">${ranges.map(([k, l]) => `<button data-r="${k}" class="${k === this.statRange ? "sel" : ""}">${l}</button>`).join("")}</div>
-      <div class="chart">${data.map((b) => `<div class="bar" title="${b.label}: ${b.finished}/${b.finished + b.unfinished} xong">
+      <div class="chart">${data.map((b) => `<div class="bar" title="${b.label}: ${b.finished}/${b.finished + b.unfinished} ${L("xong", "done")}">
         <div class="stack"><i class="un" style="height:${(b.unfinished / max) * 100}%"></i><i class="fin" style="height:${(b.finished / max) * 100}%"></i></div><span>${b.label}</span></div>`).join("")}</div>
-      <div class="legend"><span><b style="background:var(--p3)"></b>Chưa xong</span><span><b style="background:var(--accent)"></b>Đã xong</span></div>`;
+      <div class="legend"><span><b style="background:var(--p3)"></b>${L("Chưa xong", "Not done")}</span><span><b style="background:var(--accent)"></b>${L("Đã xong", "Done")}</span></div>`;
     host.querySelectorAll<HTMLElement>("[data-r]").forEach((b) => b.addEventListener("click", () => { this.statRange = b.dataset.r as StatRange; this.renderStats(); }));
   }
 
   private renderDeleted(): void {
     const host = $("#deleted"), items = this.store.deleted;
-    host.innerHTML = `<div class="pagehead">Task đã xóa</div>` + (items.length
+    host.innerHTML = `<div class="pagehead">${L("Task đã xóa", "Deleted tasks")}</div>` + (items.length
       ? items.map((t) => `<div class="dlrow" data-id="${t.id}"><span class="content">${esc(t.content)}</span>
-          <button class="iconbtn" data-act="restore" title="Khôi phục">${icon("restore")}</button>
-          <button class="iconbtn" data-act="purge" title="Xóa vĩnh viễn">${icon("close")}</button></div>`).join("")
-      : `<div class="empty">Chưa có task nào bị xóa.</div>`);
+          <button class="iconbtn" data-act="restore" title="${L("Khôi phục", "Restore")}">${icon("restore")}</button>
+          <button class="iconbtn" data-act="purge" title="${L("Xóa vĩnh viễn", "Delete permanently")}">${icon("close")}</button></div>`).join("")
+      : `<div class="empty">${L("Chưa có task nào bị xóa.", "No deleted tasks.")}</div>`);
     host.querySelectorAll<HTMLElement>("[data-act]").forEach((b) => b.addEventListener("click", () => {
       const t = this.store.find(b.closest<HTMLElement>("[data-id]")!.dataset.id!)!;
       if (b.dataset.act === "restore") this.store.restoreTask(t);
-      else this.confirm(`Xóa vĩnh viễn "${t.content}"?`, () => this.store.purgeTask(t));
+      else this.confirm(L(`Xóa vĩnh viễn "${t.content}"?`, `Permanently delete "${t.content}"?`), () => this.store.purgeTask(t));
     }));
   }
 
@@ -609,37 +644,35 @@ export class App {
   private renderSettings(): void {
     const s = this.store.settings, host = $("#settings");
     const sw = (id: string, on: boolean) => `<button class="switch" role="switch" id="${id}" aria-checked="${on}"></button>`;
-    host.innerHTML = `<div class="pagehead">Cài đặt</div>
-      <div class="setrow"><div class="grow">Giao diện tối<small>Chuyển giữa sáng và tối</small></div>${sw("s-dark", s.dark)}</div>
-      <div class="setrow"><div class="grow">Thứ tự sắp xếp<small>${s.sortMode === "priority" ? "Mức Eisenhower → giờ hẹn → A–Z" : "Giờ hẹn → mức Eisenhower → A–Z"}</small></div>
-        <div class="seg"><button data-sort="priority" class="${s.sortMode === "priority" ? "sel" : ""}">Ưu tiên</button><button data-sort="time" class="${s.sortMode === "time" ? "sel" : ""}">Giờ hẹn</button></div></div>
-      <div class="setrow"><div class="grow">Nhắc trước giờ hẹn<small>${s.remindBefore ? `Báo trước ${s.remindBefore} phút` : "Tắt: chỉ báo đúng giờ"}</small></div>
-        <div class="seg">${[0, 5, 10, 30, 60].map((m) => `<button data-rb="${m}" class="${s.remindBefore === m ? "sel" : ""}">${m ? m + "′" : "Tắt"}</button>`).join("")}</div></div>
+    host.innerHTML = `<div class="pagehead">${L("Cài đặt", "Settings")}</div>
+      <div class="setrow"><div class="grow">${L("Giao diện tối", "Dark theme")}<small>${L("Chuyển giữa sáng và tối", "Switch between light and dark")}</small></div>${sw("s-dark", s.dark)}</div>
+      <div class="setrow"><div class="grow">${L("Thứ tự sắp xếp", "Sort order")}<small>${s.sortMode === "priority" ? L("Mức Eisenhower → giờ hẹn → A–Z", "Eisenhower priority → due time → A–Z") : L("Giờ hẹn → mức Eisenhower → A–Z", "Due time → Eisenhower priority → A–Z")}</small></div>
+        <div class="seg"><button data-sort="priority" class="${s.sortMode === "priority" ? "sel" : ""}">${L("Ưu tiên", "Priority")}</button><button data-sort="time" class="${s.sortMode === "time" ? "sel" : ""}">${L("Giờ hẹn", "Due time")}</button></div></div>
+      <div class="setrow"><div class="grow">${L("Nhắc trước giờ hẹn", "Remind before due time")}<small>${s.remindBefore ? L(`Báo trước ${s.remindBefore} phút`, `Notify ${s.remindBefore} min early`) : L("Tắt: chỉ báo đúng giờ", "Off: only notify at the due time")}</small></div>
+        <div class="seg">${[0, 5, 10, 30, 60].map((m) => `<button data-rb="${m}" class="${s.remindBefore === m ? "sel" : ""}">${m ? m + "′" : L("Tắt", "Off")}</button>`).join("")}</div></div>
       <div class="desktop-section">
-        <div class="setrow"><div class="grow">Tự co giãn chiều cao<small>Cửa sổ vừa khít số việc hiện có, tối đa 10 việc</small></div>${sw("s-fit", s.autoFit)}</div>
-        <div class="setrow"><div class="grow">Ghim luôn trên cùng<small>Cửa sổ luôn nằm trên các ứng dụng khác</small></div>${sw("s-pin", s.pinned)}</div>
-        <div class="setrow"><div class="grow">Khởi động cùng Windows</div>${sw("s-auto", s.autostart)}</div>
-        <div class="pagehead" style="margin-top:18px">Phím tắt</div>
-        <div class="keys"><span class="chip code">Ctrl+Alt+N</span><span>Thêm nhanh (popup góc phải dưới)</span>
-          <span class="chip code">Ctrl+Alt+M</span><span>Bật/tắt cửa sổ chính</span>
-          <span class="chip code">${esc(this.pinHotkey)}</span><span>Ghim / bỏ ghim luôn trên cùng</span>
-          <span class="chip code">Ctrl+Alt+F</span><span>Mở app và tìm kiếm</span></div>
+        <div class="setrow"><div class="grow">${L("Tự co giãn chiều cao", "Auto-fit window height")}<small>${L("Cửa sổ vừa khít số việc hiện có, tối đa 10 việc", "Window fits the tasks you have, up to 10")}</small></div>${sw("s-fit", s.autoFit)}</div>
+        <div class="setrow"><div class="grow">${L("Khởi động cùng Windows", "Start with Windows")}</div>${sw("s-auto", s.autostart)}</div>
+        <div class="pagehead" style="margin-top:18px">${L("Phím tắt", "Global shortcuts")}</div>
+        <div class="keys"><span class="chip code">Ctrl+Alt+N</span><span>${L("Thêm nhanh (popup góc phải dưới)", "Quick add (popup, bottom right)")}</span>
+          <span class="chip code">Ctrl+Alt+M</span><span>${L("Bật/tắt cửa sổ chính", "Show / hide the main window")}</span>
+          <span class="chip code">${esc(this.pinHotkey)}</span><span>${L("Ghim / bỏ ghim luôn trên cùng", "Pin / unpin always on top")}</span>
+          <span class="chip code">Ctrl+Alt+F</span><span>${L("Mở app và tìm kiếm", "Open the app and search")}</span></div>
       </div>
-      <div class="pagehead" style="margin-top:18px">Phím tắt trong app</div>
-      <div class="keys"><span class="chip code">Ctrl+F</span><span>Tìm kiếm (hoặc phím <b>/</b>; trên điện thoại: vuốt xuống ở đầu danh sách)</span>
-        <span class="chip code">Ctrl+N</span><span>Thêm việc mới</span>
-        <span class="chip code">Ctrl+Z</span><span>Hoàn tác</span>
-        <span class="chip code">Esc</span><span>Đóng tìm kiếm / menu</span></div>
-      <div class="pagehead" style="margin-top:18px">Dữ liệu</div>
-      <div class="setrow"><div class="grow">Xuất sao lưu<small>Tải về file JSON chứa toàn bộ task (kể cả đã xóa).</small></div>
+      <div class="pagehead" style="margin-top:18px">${L("Phím tắt trong app", "In-app shortcuts")}</div>
+      <div class="keys"><span class="chip code">Ctrl+F</span><span>${L("Tìm kiếm (hoặc phím <b>/</b>; trên điện thoại: vuốt xuống ở đầu danh sách)", "Search (or the <b>/</b> key; on phones: pull down at the top of the list)")}</span>
+        <span class="chip code">Ctrl+N</span><span>${L("Thêm việc mới", "New task")}</span>
+        <span class="chip code">Ctrl+Z</span><span>${L("Hoàn tác", "Undo")}</span>
+        <span class="chip code">Esc</span><span>${L("Đóng tìm kiếm / menu", "Close search / menu")}</span></div>
+      <div class="pagehead" style="margin-top:18px">${L("Dữ liệu", "Data")}</div>
+      <div class="setrow"><div class="grow">${L("Xuất sao lưu", "Export backup")}<small>${L("Tải về file JSON chứa toàn bộ task (kể cả đã xóa).", "Download a JSON file with all tasks (including deleted).")}</small></div>
         <button class="btn" id="export">${icon("download")}</button></div>
-      <div class="setrow"><div class="grow">Nhập dữ liệu<small>Chọn file sao lưu của bản này, hoặc tasks.json của bản WPF (%AppData%\\Mewstick\\tasks.json). Chỉ thêm các mục chưa có, không ghi đè.</small></div>
-        <button class="btn" id="import">Chọn file</button><input type="file" id="file" accept=".json" hidden /></div>`;
+      <div class="setrow"><div class="grow">${L("Nhập dữ liệu", "Import data")}<small>${L("Chọn file sao lưu của bản này, hoặc tasks.json của bản WPF (%AppData%\\Mewstick\\tasks.json). Chỉ thêm các mục chưa có, không ghi đè.", "Pick a backup of this app, or tasks.json from the WPF version (%AppData%\\Mewstick\\tasks.json). Only adds missing items, never overwrites.")}</small></div>
+        <button class="btn" id="import">${L("Chọn file", "Choose file")}</button><input type="file" id="file" accept=".json" hidden /></div>`;
     $("#s-dark").addEventListener("click", () => this.store.updateSettings({ dark: !s.dark }));
     host.querySelectorAll<HTMLElement>("[data-sort]").forEach((b) => b.addEventListener("click", () => this.store.updateSettings({ sortMode: b.dataset.sort as "priority" | "time" })));
     host.querySelectorAll<HTMLElement>("[data-rb]").forEach((b) => b.addEventListener("click", () => this.store.updateSettings({ remindBefore: Number(b.dataset.rb) })));
     host.querySelector("#s-fit")?.addEventListener("click", () => this.store.updateSettings({ autoFit: !s.autoFit }));
-    host.querySelector("#s-pin")?.addEventListener("click", () => void this.setPinned(!s.pinned));
     host.querySelector("#s-auto")?.addEventListener("click", async () => {
       const on = await platform.setAutostart(!s.autostart);
       this.store.updateSettings({ autostart: on });
@@ -660,14 +693,14 @@ export class App {
         const text = await f.text();
         const parsed = JSON.parse(text);
         const items: Task[] = Array.isArray(parsed) ? importLegacy(text) : (parsed.tasks as Task[]);
-        if (!Array.isArray(items)) throw new Error("sai định dạng");
+        if (!Array.isArray(items)) throw new Error("bad format");
         const have = new Set([...this.store.tasks, ...this.store.deleted].map((t) => t.id));
         const fresh = items.filter((t) => !have.has(t.id));
         this.store.pushUndo();
         this.store.load({ version: 2, settings: this.store.settings, tasks: [...this.store.snapshot().tasks, ...fresh] });
         this.store.updateSettings({});
-        this.toast(`Đã nhập ${fresh.length} mục`);
-      } catch { this.toast("File không hợp lệ"); }
+        this.toast(L(`Đã nhập ${fresh.length} mục`, `Imported ${fresh.length} items`));
+      } catch { this.toast(L("File không hợp lệ", "Invalid file")); }
     });
   }
 }

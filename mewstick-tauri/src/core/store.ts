@@ -17,7 +17,7 @@ function blank(over: Partial<Task>): Task {
   return {
     id: newId(), content: "", isDone: false, createdAt: toLocalIso(new Date()), dueAt: null,
     quadrant: 0, completedAt: null, isDeleted: false, deletedAt: null, isGroupHeader: false,
-    groupId: null, isCollapsed: false, hue: null, repeat: null, order: 0, isNotified: false, preNotified: false, note: "", ...over,
+    groupId: null, isCollapsed: false, hue: null, repeat: null, order: 0, isNotified: false, preNotified: false, note: "", pinned: false, ...over,
   };
 }
 
@@ -41,7 +41,7 @@ export class Store {
 
   load(data: PersistedData): void {
     this.settings = { ...DEFAULT_SETTINGS, ...data.settings };
-    const all = data.tasks.map((t) => ({ ...t, hue: t.hue ?? null, repeat: t.repeat ?? null, note: t.note ?? "", preNotified: !!t.preNotified })); // dữ liệu cũ chưa có hue/repeat
+    const all = data.tasks.map((t) => ({ ...t, hue: t.hue ?? null, repeat: t.repeat ?? null, note: t.note ?? "", pinned: !!t.pinned, preNotified: !!t.preNotified })); // dữ liệu cũ chưa có hue/repeat
     this.tasks = all.filter((t) => !t.isDeleted).sort((a, b) => a.order - b.order);
     this.deleted = all.filter((t) => t.isDeleted)
       .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
@@ -199,6 +199,13 @@ export class Store {
     this.emit();
   }
 
+  togglePin(task: Task): void {
+    this.pushUndo();
+    task.pinned = !task.pinned;
+    this.resort();
+    this.emit();
+  }
+
   setDue(task: Task, due: Date | null): void {
     this.pushUndo();
     task.dueAt = due ? toLocalIso(due) : null;
@@ -278,7 +285,9 @@ export class Store {
       block.push(h, ...members);
     }
     const loose = sortMembers(this.tasks.filter((t) => !t.isGroupHeader && !t.groupId), this.settings.sortMode);
-    return [...active, ...loose, ...finished];
+    // Việc lẻ đã ghim nằm trên cùng (trên cả group); việc trong group chỉ ghim lên đầu group (xử lý trong sortMembers).
+    const top = loose.filter((t) => t.pinned && !t.isDone);
+    return [...top, ...active, ...loose.filter((t) => !top.includes(t)), ...finished];
   }
 
   private resort(): void {
@@ -503,6 +512,7 @@ export function sortMembers(items: Task[], mode: "priority" | "time" = "priority
   return [...items].sort((a, b) => {
     if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
     if (a.isDone) return (b.completedAt ?? "").localeCompare(a.completedAt ?? "");
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
     const k = mode === "time" ? cmp(due(a), due(b)) || cmp(rank(a), rank(b)) : cmp(rank(a), rank(b)) || cmp(due(a), due(b));
     return k || alpha(a, b);
   });

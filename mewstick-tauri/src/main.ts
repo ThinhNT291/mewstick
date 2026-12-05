@@ -4,17 +4,19 @@ import { Store } from "./core/store";
 import { fromLocalIso } from "./core/time";
 import * as platform from "./platform";
 import { App } from "./ui/app";
+import { L, detectLang, setLang } from "./i18n";
 
 async function boot(): Promise<void> {
   if (new URLSearchParams(location.search).has("quick")) {
     // Cửa sổ popup Thêm nhanh: chỉ có một ô nhập, theo giao diện sáng/tối của hệ thống.
+    setLang(detectLang());
     document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     await platform.runQuickWindow();
     return;
   }
   const data = await platform.loadData();
   const store = new Store(data);
-  if (!data) store.settings.dark = matchMedia("(prefers-color-scheme: dark)").matches; // lần đầu: theo hệ thống
+  if (!data) { store.settings.dark = matchMedia("(prefers-color-scheme: dark)").matches; store.settings.lang = detectLang(); } // lần đầu: theo hệ thống
 
   const app = new App(document.getElementById("app")!, store);
 
@@ -31,11 +33,11 @@ async function boot(): Promise<void> {
   const check = () => {
     for (const t of store.preDueTasks()) {
       const mins = Math.max(1, Math.ceil((fromLocalIso(t.dueAt!).getTime() - Date.now()) / 60_000));
-      void platform.notify(`Mtask — còn ${mins} phút`, t.content);
+      void platform.notify(L(`Mtask — còn ${mins} phút`, `Mtask — ${mins} min left`), t.content);
       store.markPreNotified(t);
     }
     for (const t of store.dueTasks()) {
-      void platform.notify("Mtask — đến giờ rồi", t.content);
+      void platform.notify(L("Mtask — đến giờ rồi", "Mtask — it's time"), t.content);
       store.markNotified(t);
     }
   };

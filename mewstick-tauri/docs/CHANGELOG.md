@@ -48,6 +48,15 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Icon mới: ô vuông trắng + dấu tick xanh lá dày, không vòng tròn; áp dụng cho app, tray, installer, sidebar.
 - Chấm đỏ trên icon khay và taskbar (Windows overlay) khi có việc quá giờ chưa tick.
 
+## 2.0.0-alpha.11 — Gọn hơn, ghim việc, tiếng Anh
+- Chữ nhỏ hơn một cỡ (13 → 12px), dòng thấp hơn (34px), nút tròn/nút ⋯ nhỏ lại.
+- Bỏ thanh màu bên trái mỗi dòng (nền dòng đã có màu); nền dòng ưu tiên đậm hơn chút (11%).
+- Nền group nhạt hơn một chút (52%/33% → 48%/35%), tương phản chữ trắng vẫn ≥ 4.5.
+- Ghim việc: menu → "Ghim lên đầu". Việc lẻ ghim nằm trên cả group; việc trong group chỉ lên đầu group. Việc đã xong bỏ qua ghim. Có biểu tượng bookmark trên dòng.
+- Desktop: bỏ nút ⋯ (dùng chuột phải), menu bỏ "Sửa" (bấm đúp để sửa); mobile giữ nguyên. Bỏ mục ghim cửa sổ trong Cài đặt (còn nút trên thanh tiêu đề).
+- Tiếng Anh: nút **EN/VI** cạnh nút sáng/tối trên thanh tiêu đề (hiện ngôn ngữ sẽ đổi sang); lần chạy đầu theo ngôn ngữ hệ thống. Toàn bộ giao diện, thông báo, nhãn lặp. Gõ tắt tiếng Anh: `-p1..-p4 -today -tomorrow -mon..-sun -next week -weekend -next month -morning/-afternoon/-evening -daily -weekly -every 2 days -every mon -9am -9:30pm`; mã tiếng Việt vẫn dùng được song song.
+- 67 test.
+
 ## 2.0.0-alpha.10 — Tiện ích nhỏ
 - Ghi chú một dòng: gõ `... // ghi chú` (cần dấu cách trước `//`, link `http://` không bị cắt; mã trong ghi chú không được nhận diện). Hiện dưới tên việc, tìm kiếm cả ghi chú.
 - Hoãn: menu ⋯ của việc có hẹn → Hoãn 10 phút / 1 giờ / sang mai; dải trên danh sách có nút hoãn hàng loạt cho mọi việc đang quá hạn (có Hoàn tác).

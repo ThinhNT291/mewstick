@@ -26,6 +26,33 @@ export function normalizeInput(raw: string): string {
     .trim();
 }
 
+/**
+ * Mã tiếng Anh -> mã tiếng Việt tương đương (chạy trước khi nhận diện), để dùng chung một bộ nhận diện:
+ *   -p1..-p4 | -today -tomorrow -tonight | -mon..-sun (-monday…) | -next week | -mon next week | -weekend | -next month
+ *   -morning -noon -afternoon -evening -night | -daily -weekly -monthly -yearly | -every 2 days | -every mon
+ *   -9am -9pm -9:30pm -12am
+ */
+const EN_WD_NUM: Record<string, string> = { mon: "2", tue: "3", wed: "4", thu: "5", fri: "6", sat: "7", sun: "cn" };
+const EN_WD_RE = "(mon|tue|wed|thur|fri|sat|sun)(?:day|sday|nesday|urday|s)?"; // "thu" trần để dành cho "thu tu" (thứ tư) không dấu
+const wdVi = (k: string) => { const v = EN_WD_NUM[k.toLowerCase().slice(0, 3)]; return v === "cn" ? "chủ nhật" : `thứ ${v}`; };
+function englishToVi(text: string): string {
+  const w = (re: string, fn: (...m: string[]) => string) => { text = text.replace(new RegExp(`${S}${re}${E}`, "giu"), (...a) => fn(...(a as string[]))); };
+  w("p([1-4])", (_m, n) => `-${["gq", "kq", "gk", "kk"][+n - 1]}`);
+  w("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)", (_m, h, mi, ap) => {
+    let hh = +h % 12; if (ap.toLowerCase() === "pm") hh += 12;
+    return `-${String(hh).padStart(2, "0")}:${mi ?? "00"}`;
+  });
+  w("today", () => "-hôm nay"); w("tomorrow|tmrw|tmr", () => "-mai"); w("tonight", () => "-tối");
+  w("morning", () => "-sáng"); w("noon", () => "-trưa"); w("afternoon", () => "-chiều"); w("evening", () => "-tối"); w("night", () => "-đêm");
+  w("next\\s+week", () => "-tuần sau"); w("next\\s+month", () => "-tháng sau"); w("weekend", () => "-cuối tuần");
+  w(`${EN_WD_RE}\\s+next\\s+week`, (_m, d) => `-${wdVi(d)} tuần sau`);
+  w(`every\\s+${EN_WD_RE}`, (_m, d) => `-mỗi ${wdVi(d)}`);
+  w("every\\s+(?:(\\d{1,3})\\s+)?(day|week|month|year)s?", (_m, n, u) => `-mỗi ${n ? n + " " : ""}${({ day: "ngày", week: "tuần", month: "tháng", year: "năm" } as Record<string, string>)[u.toLowerCase()]}`);
+  w("daily", () => "-hàng ngày"); w("weekly", () => "-hàng tuần"); w("monthly", () => "-hàng tháng"); w("(?:yearly|annually)", () => "-hàng năm");
+  w(EN_WD_RE, (_m, d) => `-${wdVi(d)}`);
+  return text;
+}
+
 // Mốc đầu token: dấu "-" ngay trước (đầu chuỗi hoặc sau dấu cách) để phân biệt với chữ thường.
 const S = String.raw`(?<=^|\s)-`;
 // Giờ có đơn vị rõ ràng (9h, 21h, 10h30, 9 giờ…) hiếm khi là chữ thường nên cho phép KHÔNG có dấu "-".
@@ -120,6 +147,7 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedInput {
   let note = "";
   const noteM = /(?:^|\s)\/\/\s*(.*)$/.exec(text);
   if (noteM) { note = noteM[1].trim(); text = text.slice(0, noteM.index); }
+  text = englishToVi(text);
   let quadrant: Quadrant = 0;
   let time: [number, number] | null = null;
   let date: Date | null = null;

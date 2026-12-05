@@ -52,3 +52,9 @@ Ghi chú là một dòng gõ sau ` // ` để giữ app gọn; không bóc mã g
 
 ## D37 — Chưa làm: kéo link/ảnh/thư mục thành việc, đồng bộ file
 Cần bàn thêm cách xử lý dữ liệu (user quyết định sau); không nằm trong 2.0.0-alpha.10.
+
+## D38 — i18n bằng L(vi, en) tại chỗ
+Không dùng file từ điển: mỗi chuỗi hiển thị là `L("vi", "en")` ngay tại chỗ dùng (src/i18n.ts). Đổi ngôn ngữ dựng lại khung (buildShell) và vẽ lại; listener toàn cục chỉ gắn một lần. Parser tiếng Anh là bước tiền xử lý `englishToVi` đổi mã Anh → mã Việt rồi dùng chung bộ nhận diện; `-thu` trần vẫn là "thứ" không dấu, thứ Năm tiếng Anh phải gõ `thur`/`thursday`. Popup Thêm nhanh theo ngôn ngữ hệ thống (cửa sổ riêng không đọc cài đặt).
+
+## D39 — Ghim việc
+`Task.pinned`. Việc lẻ ghim lên trên cả group (buildOrder); việc trong group ghim lên đầu group (sortMembers). Việc đã xong bỏ qua ghim.

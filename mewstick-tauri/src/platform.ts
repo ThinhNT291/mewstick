@@ -4,6 +4,7 @@
  * Mọi lệnh đều try/catch: tính năng không có trên nền tảng hiện tại (vd. phím tắt trên Android) thì bỏ qua êm.
  */
 import type { PersistedData } from "./core/types";
+import { L } from "./i18n";
 
 export const isTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const LS_KEY = "mewstick.data.v2";
@@ -129,7 +130,7 @@ export async function runQuickWindow(): Promise<void> {
   const win = getCurrentWindow();
   document.body.classList.add("quick");
   document.getElementById("app")!.innerHTML =
-    `<div class="quickbox"><input id="q" placeholder="Thêm nhanh: Họp nhóm -gq -14:30 -25/12" autocomplete="off" /></div>`;
+    `<div class="quickbox"><input id="q" placeholder="${L("Thêm nhanh: Họp nhóm -gq -14:30 -25/12", "Quick add: Team meeting -p1 -14:30 -25/12")}" autocomplete="off" /></div>`;
   const input = document.getElementById("q") as HTMLInputElement;
   const close = async () => { input.value = ""; await win.hide(); };
   input.addEventListener("keydown", async (e) => {
