@@ -6,6 +6,7 @@ export interface ParsedInput {
   quadrant: Quadrant;
   dueAt: Date | null;
   repeat: Repeat | null;
+  note: string;
 }
 
 /**
@@ -115,6 +116,10 @@ function fullYear(s: string | undefined, fallback: number): number | null {
  */
 export function parseInput(raw: string, now: Date = new Date()): ParsedInput {
   let text = normalizeInput(raw);
+  // Ghi chú: mọi thứ sau " // " (cần dấu cách đứng trước nên "http://…" không bị cắt); không nhận diện mã trong ghi chú.
+  let note = "";
+  const noteM = /(?:^|\s)\/\/\s*(.*)$/.exec(text);
+  if (noteM) { note = noteM[1].trim(); text = text.slice(0, noteM.index); }
   let quadrant: Quadrant = 0;
   let time: [number, number] | null = null;
   let date: Date | null = null;
@@ -235,5 +240,5 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedInput {
     if (repeat && !explicitDay && dueAt <= now) dueAt = nextDue(dueAt, repeat, now);
   }
 
-  return { clean: text.replace(/\s{2,}/g, " ").trim(), quadrant, dueAt, repeat };
+  return { clean: text.replace(/\s{2,}/g, " ").trim(), quadrant, dueAt, repeat, note };
 }

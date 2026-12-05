@@ -48,6 +48,14 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Icon mới: ô vuông trắng + dấu tick xanh lá dày, không vòng tròn; áp dụng cho app, tray, installer, sidebar.
 - Chấm đỏ trên icon khay và taskbar (Windows overlay) khi có việc quá giờ chưa tick.
 
+## 2.0.0-alpha.10 — Tiện ích nhỏ
+- Ghi chú một dòng: gõ `... // ghi chú` (cần dấu cách trước `//`, link `http://` không bị cắt; mã trong ghi chú không được nhận diện). Hiện dưới tên việc, tìm kiếm cả ghi chú.
+- Hoãn: menu ⋯ của việc có hẹn → Hoãn 10 phút / 1 giờ / sang mai; dải trên danh sách có nút hoãn hàng loạt cho mọi việc đang quá hạn (có Hoàn tác).
+- Nhắc trước giờ hẹn (Cài đặt: Tắt/5/10/30/60 phút), mỗi việc báo một lần; đổi giờ thì báo lại.
+- Bộ lọc "Hôm nay · n" (quá hạn + hôm nay, chưa xong) trên dải phía trên danh sách.
+- Android: APK debug build qua GitHub Actions (job `android`).
+- 61 test.
+
 ## 2.0.0-alpha.9 — Mtask
 - Đổi tên thành **Mtask** (cửa sổ, khay, bộ cài, exe `Mtask.exe`).
 - Việc lặp lại; hẹn `-tuần sau`, `-thứ N tuần sau`, `-cuối tuần`, `-tháng sau`.

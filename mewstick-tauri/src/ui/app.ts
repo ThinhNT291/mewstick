@@ -1,5 +1,5 @@
 import { Store, StatRange, importLegacy } from "../core/store";
-import { filterRows, fold } from "../core/search";
+import { filterRows, filterToday, fold } from "../core/search";
 import logoUrl from "../assets/logo.png";
 import { fromLocalIso, fmtDue, toLocalIso } from "../core/time";
 import { repeatLabel } from "../core/recur";
@@ -28,6 +28,7 @@ export class App {
   private pendingText: string | null = null; // đang chờ chọn mức ưu tiên cho ô nhập
   private showHelp = false;
   private query = "";
+  private todayOnly = false;
   private searchOpen = false;
   private targetGroupId: string | null = null; // ô nhập đang thêm việc thẳng vào group này
   private pinHotkey = "Win+Ctrl+G";
@@ -67,6 +68,7 @@ export class App {
           <section class="page" data-p="0">
             <div class="composer" id="composer"></div>
             <div class="searchbar" id="searchbar" hidden></div>
+            <div class="strip" id="strip" hidden></div>
             <div class="scroll" id="scroll"><div class="list" id="list"></div></div>
           </section>
           <section class="page" data-p="1"><div class="scroll" id="stats"></div></section>
@@ -90,6 +92,7 @@ export class App {
     this.listEl = $("#list");
     this.drag = new DragController(this.listEl, this.store, $("#scroll"), () => this.renderList());
     this.listEl.addEventListener("click", (e) => this.onListClick(e));
+    $("#strip").addEventListener("click", (e) => this.onStripClick(e));
     this.listEl.addEventListener("dblclick", (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>(".row[data-id]");
       if (row && !(e.target as HTMLElement).closest("button, input")) this.beginEdit(row.dataset.id!);
@@ -241,14 +244,16 @@ export class App {
     const all = this.store.rows();
     const q = this.activeQuery().trim();
     this.drag.disabled = !!q; // đang tìm kiếm thì tắt kéo thả
-    const rows = (q ? filterRows(all, q) : all).filter((r) => !r.hidden && !(dragged?.isGroup && r.task.groupId === dragged.id));
+    const base = this.todayOnly ? filterToday(all) : all;
+    const rows = (q ? filterRows(base, q) : base).filter((r) => !r.hidden && !(dragged?.isGroup && r.task.groupId === dragged.id));
     const frag = document.createDocumentFragment();
     let rb = 0; // đếm riêng các dòng chưa đặt ưu tiên: dòng đầu tiên luôn là navy
     rows.forEach((r) => frag.appendChild(this.rowEl(r, dragged?.id === r.task.id, r.task.isGroupHeader || r.task.quadrant ? 0 : rb++)));
     list.replaceChildren(frag);
     const dt = dragged && !dragged.isGroup ? this.store.find(dragged.id) : null;
     if (dt?.groupId) list.insertAdjacentHTML("beforeend", `<div class="dropout" data-dropout>Thả vào đây để đưa ra khỏi group</div>`);
-    if (!rows.length && !dt?.groupId) list.innerHTML = q ? `<div class="empty">Không tìm thấy “${esc(q)}”.</div>` : `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
+    if (!rows.length && !dt?.groupId) list.innerHTML = q ? `<div class="empty">Không tìm thấy “${esc(q)}”.</div>` : this.todayOnly ? `<div class="empty">Hôm nay không còn việc nào đến hạn 🎉</div>` : `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
+    this.renderStrip();
     const cnt = document.getElementById(this.desktop ? "tbcount" : "searchcount"); if (cnt) cnt.textContent = q ? `${rows.filter((r) => !r.task.isGroupHeader).length} kết quả` : "";
 
     // FLIP: dòng nào đổi chỗ thì trượt từ vị trí cũ về vị trí mới.
@@ -271,7 +276,7 @@ export class App {
     const editing = this.editingId === t.id;
     const content = editing
       ? `<input class="edit" value="${esc(this.store.rawText(t))}" />`
-      : `<span class="content">${this.hl(t.content)}</span>`;
+      : `<span class="content">${this.hl(t.content)}${t.note && !t.isGroupHeader ? `<small class="note">${this.hl(t.note)}</small>` : ""}</span>`;
     if (t.isGroupHeader) {
       el.className = `row group${t.isCollapsed ? " collapsed" : ""}${r.groupDone ? " gdone" : ""}${isDragging ? " dragging" : ""}`;
       el.title = "Bấm để thu gọn/mở rộng · kéo task vào đây · kéo tiêu đề để di chuyển cả group";
@@ -303,6 +308,33 @@ export class App {
       input.addEventListener("blur", () => { if (this.editingId === t.id) { this.editingId = null; this.store.editFromText(t, input.value); } });
     }
     return el;
+  }
+
+  private snooze(ts: Task[], by: number | "tomorrow"): void {
+    this.store.pushUndo();
+    for (const t of ts) this.store.snooze(t, by);
+    this.toast(ts.length > 1 ? `Đã hoãn ${ts.length} việc` : "Đã hoãn", () => this.store.undo());
+  }
+
+  /** Dải trên danh sách: bộ lọc "Hôm nay" + việc đang quá hạn (hoãn hàng loạt). */
+  private renderStrip(): void {
+    const el = $("#strip");
+    const now = new Date();
+    const over = this.store.overdueTasks(now);
+    const todayN = filterToday(this.store.rows(), now).filter((r) => !r.task.isGroupHeader).length;
+    const show = todayN > 0 || this.todayOnly;
+    el.hidden = !show;
+    if (!show) { el.innerHTML = ""; return; }
+    el.innerHTML = `<button class="chip todaychip${this.todayOnly ? " on" : ""}" data-strip="today" aria-pressed="${this.todayOnly}">${icon("clock")}Hôm nay · ${todayN}</button>
+      ${over.length ? `<span class="overtxt">${over.length} việc đến hạn</span>
+        <button class="chip snz" data-strip="10">Hoãn 10 phút</button><button class="chip snz" data-strip="60">1 giờ</button><button class="chip snz" data-strip="mai">Sang mai</button>` : ""}`;
+  }
+
+  private onStripClick(e: MouseEvent): void {
+    const k = (e.target as HTMLElement).closest<HTMLElement>("[data-strip]")?.dataset.strip;
+    if (!k) return;
+    if (k === "today") { this.todayOnly = !this.todayOnly; this.renderList(); return; }
+    this.snooze(this.store.overdueTasks(), k === "mai" ? "tomorrow" : Number(k));
   }
 
   private beginEdit(id: string): void { this.editingId = id; this.renderList(); }
@@ -366,6 +398,12 @@ export class App {
       this.item(m, "Sửa", () => this.beginEdit(t.id));
       this.item(m, "Đặt nhắc hẹn", () => this.openReminder(t));
       this.item(m, "Đổi mức ưu tiên", () => this.openPriority(t));
+      if (t.dueAt && !t.isDone) {
+        this.sep(m);
+        this.item(m, "Hoãn 10 phút", () => this.snooze([t], 10));
+        this.item(m, "Hoãn 1 giờ", () => this.snooze([t], 60));
+        this.item(m, "Hoãn sang mai", () => this.snooze([t], "tomorrow"));
+      }
       this.sep(m);
       this.item(m, "Create group", () => { const h = s.createGroup(t); if (h) this.beginEdit(h.id); });
       const others = s.groups().filter((g) => g.id !== t.groupId);
@@ -575,6 +613,8 @@ export class App {
       <div class="setrow"><div class="grow">Giao diện tối<small>Chuyển giữa sáng và tối</small></div>${sw("s-dark", s.dark)}</div>
       <div class="setrow"><div class="grow">Thứ tự sắp xếp<small>${s.sortMode === "priority" ? "Mức Eisenhower → giờ hẹn → A–Z" : "Giờ hẹn → mức Eisenhower → A–Z"}</small></div>
         <div class="seg"><button data-sort="priority" class="${s.sortMode === "priority" ? "sel" : ""}">Ưu tiên</button><button data-sort="time" class="${s.sortMode === "time" ? "sel" : ""}">Giờ hẹn</button></div></div>
+      <div class="setrow"><div class="grow">Nhắc trước giờ hẹn<small>${s.remindBefore ? `Báo trước ${s.remindBefore} phút` : "Tắt: chỉ báo đúng giờ"}</small></div>
+        <div class="seg">${[0, 5, 10, 30, 60].map((m) => `<button data-rb="${m}" class="${s.remindBefore === m ? "sel" : ""}">${m ? m + "′" : "Tắt"}</button>`).join("")}</div></div>
       <div class="desktop-section">
         <div class="setrow"><div class="grow">Tự co giãn chiều cao<small>Cửa sổ vừa khít số việc hiện có, tối đa 10 việc</small></div>${sw("s-fit", s.autoFit)}</div>
         <div class="setrow"><div class="grow">Ghim luôn trên cùng<small>Cửa sổ luôn nằm trên các ứng dụng khác</small></div>${sw("s-pin", s.pinned)}</div>
@@ -597,6 +637,7 @@ export class App {
         <button class="btn" id="import">Chọn file</button><input type="file" id="file" accept=".json" hidden /></div>`;
     $("#s-dark").addEventListener("click", () => this.store.updateSettings({ dark: !s.dark }));
     host.querySelectorAll<HTMLElement>("[data-sort]").forEach((b) => b.addEventListener("click", () => this.store.updateSettings({ sortMode: b.dataset.sort as "priority" | "time" })));
+    host.querySelectorAll<HTMLElement>("[data-rb]").forEach((b) => b.addEventListener("click", () => this.store.updateSettings({ remindBefore: Number(b.dataset.rb) })));
     host.querySelector("#s-fit")?.addEventListener("click", () => this.store.updateSettings({ autoFit: !s.autoFit }));
     host.querySelector("#s-pin")?.addEventListener("click", () => void this.setPinned(!s.pinned));
     host.querySelector("#s-auto")?.addEventListener("click", async () => {

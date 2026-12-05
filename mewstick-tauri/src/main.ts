@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import "./style.css";
 import { Store } from "./core/store";
+import { fromLocalIso } from "./core/time";
 import * as platform from "./platform";
 import { App } from "./ui/app";
 
@@ -28,6 +29,11 @@ async function boot(): Promise<void> {
 
   // Nhắc hẹn: kiểm tra mỗi 30 giây.
   const check = () => {
+    for (const t of store.preDueTasks()) {
+      const mins = Math.max(1, Math.ceil((fromLocalIso(t.dueAt!).getTime() - Date.now()) / 60_000));
+      void platform.notify(`Mtask — còn ${mins} phút`, t.content);
+      store.markPreNotified(t);
+    }
     for (const t of store.dueTasks()) {
       void platform.notify("Mtask — đến giờ rồi", t.content);
       store.markNotified(t);

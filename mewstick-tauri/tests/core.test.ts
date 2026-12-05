@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Store, importLegacy } from "../src/core/store";
 import { parseInput } from "../src/core/parser";
-import { filterRows, fold } from "../src/core/search";
+import { filterRows, filterToday, fold } from "../src/core/search";
+import { fromLocalIso, toLocalIso } from "../src/core/time";
 import { nextDue } from "../src/core/recur";
 
 const names = (s: Store) => s.tasks.map((t) => t.content);
@@ -219,7 +220,7 @@ describe("lưu/đọc & nhập từ WPF", () => {
       { Id: "22222222-2222-2222-2222-222222222222", Content: "t", Quadrant: 1, GroupId: "11111111-1111-1111-1111-111111111111", CreatedAt: "2026-12-01T08:00:00.123+07:00", DueAt: "2026-12-05T09:30:00" },
     ]);
     const t = importLegacy(json);
-    const s = new Store({ version: 2, tasks: t, settings: { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true } });
+    const s = new Store({ version: 2, tasks: t, settings: { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true, remindBefore: 0 } });
     expect(names(s)).toEqual(["g", "t"]);
     expect(t[1].dueAt).toBe("2026-12-05T09:30:00");
     expect(t[1].createdAt).toBe("2026-12-01T08:00:00");
@@ -515,5 +516,57 @@ describe("hẹn tuần sau / cuối tuần / tháng sau", () => {
   it("không có dấu - thì không nhận", () => {
     expect(p("họp tuần sau").dueAt).toBeNull();
     expect(p("họp cuối tuần").dueAt).toBeNull();
+  });
+});
+
+describe("ghi chú, hoãn, nhắc trước, hôm nay", () => {
+  const NOW = new Date(2026, 11, 5, 9, 0);
+  it("tách ghi chú sau //, không đụng link và không nhận mã trong ghi chú", () => {
+    const p = parseInput("Gọi anh Nam -gq // số 0909 -mai http://x.vn", NOW);
+    expect(p.clean).toBe("Gọi anh Nam");
+    expect(p.quadrant).toBe(1);
+    expect(p.dueAt).toBeNull();
+    expect(p.note).toBe("số 0909 -mai http://x.vn");
+    expect(parseInput("xem http://a.vn", NOW).note).toBe("");
+  });
+  it("ghi chú được lưu, sửa lại và tìm thấy", () => {
+    const s = new Store();
+    const t = s.addFromText("Mua sữa // loại ít đường")!;
+    expect(t.note).toBe("loại ít đường");
+    expect(s.rawText(t)).toContain("// loại ít đường");
+    expect(filterRows(s.rows(), "it duong").length).toBe(1);
+  });
+  it("hoãn 10 phút / sang mai", () => {
+    const s = new Store();
+    const t = s.addFromText("A -8h -mai")!;
+    t.isNotified = true;
+    s.snooze(t, 10, NOW);
+    expect(t.dueAt).toBe(toLocalIso(new Date(2026, 11, 5, 9, 10)));
+    expect(t.isNotified).toBe(false);
+    s.snooze(t, "tomorrow", NOW);
+    expect(fromLocalIso(t.dueAt!).getDate()).toBe(6);
+    expect(fromLocalIso(t.dueAt!).getHours()).toBe(9);
+  });
+  it("nhắc trước giờ hẹn đúng một lần", () => {
+    const s = new Store();
+    const t = s.addFromText("B")!;
+    s.setDue(t, new Date(2026, 11, 5, 9, 8));
+    expect(s.preDueTasks(NOW)).toHaveLength(0); // tắt
+    s.updateSettings({ remindBefore: 10 });
+    expect(s.preDueTasks(NOW)).toHaveLength(1);
+    s.markPreNotified(t);
+    expect(s.preDueTasks(NOW)).toHaveLength(0);
+    s.setDue(t, new Date(2026, 11, 5, 9, 9)); // đổi giờ -> nhắc lại được
+    expect(s.preDueTasks(NOW)).toHaveLength(1);
+  });
+  it("lọc hôm nay: quá hạn + hôm nay, bỏ việc đã xong và việc ngày mai", () => {
+    const s = new Store();
+    const a = s.addFromText("quá hạn")!; s.setDue(a, new Date(2026, 11, 3, 8, 0));
+    const b = s.addFromText("tối nay")!; s.setDue(b, new Date(2026, 11, 5, 21, 0));
+    const c = s.addFromText("mai")!; s.setDue(c, new Date(2026, 11, 6, 8, 0));
+    s.addFromText("không hẹn");
+    const d = s.addFromText("xong rồi")!; s.setDue(d, new Date(2026, 11, 5, 7, 0)); s.toggleDone(d);
+    expect(filterToday(s.rows(), NOW).map((r) => r.task.content).sort()).toEqual(["quá hạn", "tối nay"]);
+    expect(s.overdueTasks(NOW).map((t) => t.content)).toEqual(["quá hạn"]);
   });
 });

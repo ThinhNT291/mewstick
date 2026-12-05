@@ -17,7 +17,7 @@ function blank(over: Partial<Task>): Task {
   return {
     id: newId(), content: "", isDone: false, createdAt: toLocalIso(new Date()), dueAt: null,
     quadrant: 0, completedAt: null, isDeleted: false, deletedAt: null, isGroupHeader: false,
-    groupId: null, isCollapsed: false, hue: null, repeat: null, order: 0, isNotified: false, ...over,
+    groupId: null, isCollapsed: false, hue: null, repeat: null, order: 0, isNotified: false, preNotified: false, note: "", ...over,
   };
 }
 
@@ -41,7 +41,7 @@ export class Store {
 
   load(data: PersistedData): void {
     this.settings = { ...DEFAULT_SETTINGS, ...data.settings };
-    const all = data.tasks.map((t) => ({ ...t, hue: t.hue ?? null, repeat: t.repeat ?? null })); // dữ liệu cũ chưa có hue/repeat
+    const all = data.tasks.map((t) => ({ ...t, hue: t.hue ?? null, repeat: t.repeat ?? null, note: t.note ?? "", preNotified: !!t.preNotified })); // dữ liệu cũ chưa có hue/repeat
     this.tasks = all.filter((t) => !t.isDeleted).sort((a, b) => a.order - b.order);
     this.deleted = all.filter((t) => t.isDeleted)
       .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
@@ -90,7 +90,7 @@ export class Store {
     const dueAt = overrides?.dueAt === undefined ? p.dueAt : overrides.dueAt;
     const t = blank({
       content: p.clean, quadrant, dueAt: dueAt ? toLocalIso(dueAt) : null,
-      repeat: p.repeat,
+      repeat: p.repeat, note: p.note,
       groupId: overrides?.groupId && this.tasks.some((h) => h.isGroupHeader && h.id === overrides.groupId) ? overrides.groupId : null,
       order: this.tasks.length,
     });
@@ -111,7 +111,7 @@ export class Store {
     // Việc lặp lại: tick xong -> sinh bản kế tiếp theo lịch; bản vừa xong thành lịch sử (không lặp nữa).
     if (task.isDone && task.repeat && task.dueAt && !task.isGroupHeader) {
       const next = blank({
-        content: task.content, quadrant: task.quadrant, groupId: task.groupId, repeat: task.repeat,
+        content: task.content, quadrant: task.quadrant, groupId: task.groupId, repeat: task.repeat, note: task.note,
         dueAt: toLocalIso(nextDue(fromLocalIso(task.dueAt), task.repeat)), order: this.tasks.length,
       });
       task.repeat = null;
@@ -168,7 +168,9 @@ export class Store {
         task.quadrant = p.quadrant;
         task.dueAt = p.dueAt ? toLocalIso(p.dueAt) : null;
         task.repeat = p.repeat;
+        task.note = p.note;
         task.isNotified = false;
+        task.preNotified = false;
       }
     }
     this.resort();
@@ -186,6 +188,7 @@ export class Store {
       s += ` -${fmtTime(d)} -${fmtDayMonth(d)}${yr}`;
     }
     if (task.repeat) s += ` ${repeatToken(task.repeat)}`;
+    if (task.note) s += ` // ${task.note}`;
     return s;
   }
 
@@ -200,6 +203,7 @@ export class Store {
     this.pushUndo();
     task.dueAt = due ? toLocalIso(due) : null;
     task.isNotified = false;
+    task.preNotified = false;
     this.resort();
     this.emit();
   }
@@ -212,6 +216,41 @@ export class Store {
   /** Có task quá giờ hẹn mà chưa tick xong (kể cả đã báo) — để hiện chấm đỏ trên icon. */
   hasOverdue(now: Date = new Date()): boolean {
     return this.tasks.some((t) => !t.isGroupHeader && !t.isDone && t.dueAt !== null && fromLocalIso(t.dueAt) <= now);
+  }
+
+  /** Hoãn một việc: "min" phút kể từ bây giờ, hoặc "tomorrow" = ngày mai cùng giờ hẹn (mặc định 06:00). */
+  snooze(task: Task, by: number | "tomorrow", now: Date = new Date()): void {
+    let d: Date; // không tự pushUndo: người gọi chụp một lần cho cả lô
+    if (by === "tomorrow") {
+      const base = task.dueAt ? fromLocalIso(task.dueAt) : now;
+      d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, task.dueAt ? base.getHours() : 6, task.dueAt ? base.getMinutes() : 0);
+    } else d = new Date(now.getTime() + by * 60_000);
+    task.dueAt = toLocalIso(d);
+    task.isNotified = false;
+    task.preNotified = true; // vừa hoãn thì không cần nhắc trước nữa
+    this.resort();
+    this.emit();
+  }
+
+  /** Việc đang quá hạn (đến giờ mà chưa tick) — để hoãn hàng loạt. */
+  overdueTasks(now: Date = new Date()): Task[] {
+    return this.tasks.filter((t) => !t.isGroupHeader && !t.isDone && t.dueAt && fromLocalIso(t.dueAt) <= now);
+  }
+
+  /** Task sắp đến giờ trong "remindBefore" phút, chưa nhắc trước. */
+  preDueTasks(now: Date = new Date()): Task[] {
+    const m = this.settings.remindBefore;
+    if (!m) return [];
+    return this.tasks.filter((t) => {
+      if (t.isGroupHeader || t.isDone || !t.dueAt || t.isNotified || t.preNotified) return false;
+      const due = fromLocalIso(t.dueAt).getTime();
+      return due > now.getTime() && due - now.getTime() <= m * 60_000;
+    });
+  }
+
+  markPreNotified(task: Task): void {
+    task.preNotified = true;
+    this.emit();
   }
 
   /** Task đến hạn mà chưa báo. */

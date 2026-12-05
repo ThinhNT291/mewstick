@@ -206,3 +206,11 @@ body.quick { background: var(--surface); }
 .row:hover .trash, .row .trash:focus-visible { width: 30px; opacity: 1; }
 .row .trash:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 @media (hover: none) { .row .trash { display: none; } }
+
+/* Dải "Hôm nay" + hoãn nhanh */
+.strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 12px 2px; }
+.strip .chip { cursor: pointer; font-size: 12px; padding: 3px 10px; }
+.strip .chip.on { background: var(--accent); color: #fff; }
+.strip .overtxt { font-size: 12px; font-weight: 700; color: var(--danger); margin-left: 4px; }
+.strip .snz:hover, .strip .todaychip:hover { filter: brightness(1.1); }
+.row .note { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 1px; }

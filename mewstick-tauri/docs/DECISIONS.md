@@ -43,3 +43,12 @@
 - Group xong hết tự rớt xuống cuối; task xong vẫn nằm trong group, xếp dưới cùng, tick gần nhất ở trên.
 - Xoá mềm + khôi phục (khôi phục vào lại group cũ nếu còn, tự mở group nếu đang thu gọn).
 - Màu ưu tiên: thanh bên trái + nền nhạt cùng tông. Đường kẻ 1px giữa các dòng.
+
+## D35 — Hoãn trong app, không dùng nút trên thông báo
+Plugin notification của Tauri không hỗ trợ nút hành động trên Windows desktop, nên hoãn nằm trong app (menu ⋯ + dải hoãn hàng loạt). Thông báo chỉ để báo.
+
+## D36 — Ghi chú `//`, không mở màn hình soạn thảo riêng
+Ghi chú là một dòng gõ sau ` // ` để giữ app gọn; không bóc mã giờ/ưu tiên trong phần ghi chú.
+
+## D37 — Chưa làm: kéo link/ảnh/thư mục thành việc, đồng bộ file
+Cần bàn thêm cách xử lý dữ liệu (user quyết định sau); không nằm trong 2.0.0-alpha.10.

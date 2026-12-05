@@ -37,6 +37,10 @@ export interface Task {
   repeat: Repeat | null;
   order: number;
   isNotified: boolean;
+  /** Đã nhắc trước giờ hẹn (Settings.remindBefore). */
+  preNotified: boolean;
+  /** Ghi chú một dòng (gõ sau " // "). */
+  note: string;
 }
 
 /** Dữ liệu suy ra khi hiển thị — KHÔNG lưu xuống file. */
@@ -55,8 +59,10 @@ export interface Settings {
   sortMode: "priority" | "time";
   /** Desktop: tự co giãn chiều cao cửa sổ theo số việc (tối đa 10 việc). */
   autoFit: boolean;
+  /** Nhắc trước giờ hẹn bấy nhiêu phút; 0 = tắt. */
+  remindBefore: number;
 }
-export const DEFAULT_SETTINGS: Settings = { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true };
+export const DEFAULT_SETTINGS: Settings = { dark: false, pinned: false, autostart: false, sortMode: "priority", autoFit: true, remindBefore: 0 };
 
 export interface PersistedData {
   version: 2;
