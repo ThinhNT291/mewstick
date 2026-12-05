@@ -55,12 +55,8 @@ jobs:
         with:
           workspaces: mewstick-tauri/src-tauri
       - run: npm ci
-      - run: npx tauri android init --ci
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
-      - run: npx tauri android build --apk --debug --target aarch64
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+      - run: NDK_HOME="$ANDROID_NDK_HOME" npx tauri android init --ci
+      - run: NDK_HOME="$ANDROID_NDK_HOME" npx tauri android build --apk --debug --target aarch64
       - uses: actions/upload-artifact@v4
         with:
           name: Mtask-Android-APK
