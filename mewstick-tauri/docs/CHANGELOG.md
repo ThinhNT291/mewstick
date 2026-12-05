@@ -21,3 +21,9 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Sửa popup Thêm nhanh trắng/treo app trên Windows: `open_quick` thành lệnh async; popup không tự ẩn ở lần mất focus đầu.
 - Lưu vị trí/kích thước cửa sổ khi ẩn xuống khay và khi thoát.
 - Task chưa đặt ưu tiên có màu khác nhau theo dòng (dải hue lệch 18°/dòng như bản WPF), cả sáng và tối.
+
+## 2.0.0-alpha.5
+- Parser: nhận `-8 giờ 5 phút`, `-8h30`, `-ngày 25 tháng 12 năm 2027`, `-ngày 25/12/27`, `-dd/mm/yy`, `-thứ hai…-chủ nhật` (không phân biệt hoa/thường, gõ không dấu cũng được), chuẩn hoá khoảng trắng/ký tự đặc biệt; mã sai giữ nguyên chữ. 27 test.
+- Icon đổi sang Heroicons (outline).
+- Màu dòng: cùng dải navy, sáng hơn nền; ô nhập cùng kiểu dòng task.
+- Bảng hướng dẫn gõ tắt cập nhật.

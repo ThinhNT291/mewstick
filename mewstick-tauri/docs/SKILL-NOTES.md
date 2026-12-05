@@ -33,3 +33,10 @@
 - Checklist phát hành Windows (NSIS, chữ ký số, WebView2 bootstrapper) và Android (keystore, `POST_NOTIFICATIONS`, báo thức chính xác).
 - Mẫu CI GitHub Actions build Windows + Android.
 - Quy ước commit/nhánh: một nhánh làm việc, người dùng tự PR/merge.
+
+## Bổ sung (nhận diện ngôn ngữ tự nhiên cho ô nhập)
+- Đặt **tiền tố bắt buộc** (`-`) cho mọi mã để phân biệt với chữ thường; chuẩn hoá Unicode (NFC, khoảng trắng lạ, dấu gạch/hai chấm toàn góc) trước khi so khớp.
+- JS: `\b` không hiểu chữ có dấu → dùng lookbehind/lookahead `(?<=^|\s)` và `(?=\s|$)` với cờ `u`.
+- Mã sai (giờ 25, ngày 31/02) **giữ nguyên chữ** thay vì đoán; kiểm ngày bằng cách dựng `Date` rồi so lại từng thành phần.
+- Quy ước "thứ" = lần tới (không tính hôm nay) — ghi rõ trong hướng dẫn trên UI.
+- Test bảng giá trị với `now` cố định (không phụ thuộc ngày chạy test).

@@ -21,6 +21,78 @@ describe("parser", () => {
   });
 });
 
+describe("parser: giờ/ngày bằng chữ", () => {
+  const now = new Date(2026, 11, 5, 10, 0); // Thứ bảy 05/12/2026
+  const p = (t: string) => parseInput(t, now);
+  it("xx giờ yy phút (24h)", () => {
+    expect(p("Họp -8 giờ 5 phút").dueAt).toEqual(new Date(2026, 11, 5, 8, 5));
+    expect(p("Họp -20 giờ 30 phút").dueAt).toEqual(new Date(2026, 11, 5, 20, 30));
+    expect(p("Họp -8 giờ").dueAt).toEqual(new Date(2026, 11, 5, 8, 0));
+    expect(p("Họp -8 giờ 30").dueAt).toEqual(new Date(2026, 11, 5, 8, 30));
+    expect(p("Họp -8h30").dueAt).toEqual(new Date(2026, 11, 5, 8, 30));
+    expect(p("Họp -8 GIỜ 5 PHÚT").clean).toBe("Họp");
+    expect(p("Họp -8 gio 5 phut").dueAt).toEqual(new Date(2026, 11, 5, 8, 5));
+  });
+  it("giờ không hợp lệ giữ nguyên chữ", () => {
+    expect(p("a -25 giờ").dueAt).toBeNull();
+    expect(p("a -25 giờ").clean).toBe("a -25 giờ");
+  });
+  it("phải có dấu - ngay trước, chữ thường không bị nhận", () => {
+    expect(p("hẹn 8 giờ 5 phút").dueAt).toBeNull();
+    expect(p("hẹn thứ hai").dueAt).toBeNull();
+    expect(p("hẹn ngày 15").dueAt).toBeNull();
+    expect(p("5-8 giờ").dueAt).toBeNull();
+  });
+  it("ngày bằng chữ, thiếu giá trị lấy hiện tại", () => {
+    expect(p("a -ngày 15 tháng 3 năm 2027").dueAt).toEqual(new Date(2027, 2, 15, 6, 0));
+    expect(p("a -ngày 15 tháng 3").dueAt).toEqual(new Date(2026, 2, 15, 6, 0));
+    expect(p("a -ngày 15").dueAt).toEqual(new Date(2026, 11, 15, 6, 0));
+    expect(p("a -ngày 15/3/27").dueAt).toEqual(new Date(2027, 2, 15, 6, 0));
+    expect(p("a -ngày 15/3").dueAt).toEqual(new Date(2026, 2, 15, 6, 0));
+    expect(p("a -NGÀY 15 THÁNG 3").clean).toBe("a");
+    expect(p("a -ngay 15 thang 3 nam 2027").dueAt).toEqual(new Date(2027, 2, 15, 6, 0));
+  });
+  it("dd/mm/yy và dd/mm/yyyy", () => {
+    expect(p("a -25/12/27").dueAt).toEqual(new Date(2027, 11, 25, 6, 0));
+    expect(p("a -25/12/2028").dueAt).toEqual(new Date(2028, 11, 25, 6, 0));
+    expect(p("a -25/12").dueAt).toEqual(new Date(2026, 11, 25, 6, 0));
+  });
+  it("ngày không tồn tại giữ nguyên chữ", () => {
+    expect(p("a -31/02").dueAt).toBeNull();
+    expect(p("a -31/02").clean).toBe("a -31/02");
+    expect(p("a -ngày 31 tháng 4").dueAt).toBeNull();
+  });
+  it("thứ trong tuần: lần tới, không tính hôm nay, không phân biệt hoa thường", () => {
+    // Hôm nay thứ bảy
+    expect(p("a -thứ hai").dueAt).toEqual(new Date(2026, 11, 7, 6, 0));
+    expect(p("a -THỨ 2").dueAt).toEqual(new Date(2026, 11, 7, 6, 0));
+    expect(p("a -thứ bảy").dueAt).toEqual(new Date(2026, 11, 12, 6, 0)); // hôm nay là thứ bảy -> tuần sau
+    expect(p("a -thứ 7").dueAt).toEqual(new Date(2026, 11, 12, 6, 0));
+    expect(p("a -chủ nhật").dueAt).toEqual(new Date(2026, 11, 6, 6, 0));
+    expect(p("a -CHỦ NHẬT").clean).toBe("a");
+    expect(p("a -cn").dueAt).toEqual(new Date(2026, 11, 6, 6, 0));
+    expect(p("a -thu tu").dueAt).toEqual(new Date(2026, 11, 9, 6, 0));
+    expect(p("a -thứ ba").dueAt).toEqual(new Date(2026, 11, 8, 6, 0));
+    expect(p("a -thứ năm").dueAt).toEqual(new Date(2026, 11, 10, 6, 0));
+    expect(p("a -thứ sáu").dueAt).toEqual(new Date(2026, 11, 11, 6, 0));
+  });
+  it("kết hợp thứ + giờ + ưu tiên, ngày cụ thể thắng thứ", () => {
+    const r = p("Nộp báo cáo -thứ 6 -17 giờ 30 phút -gq");
+    expect(r.clean).toBe("Nộp báo cáo");
+    expect(r.quadrant).toBe(1);
+    expect(r.dueAt).toEqual(new Date(2026, 11, 11, 17, 30));
+    expect(p("a -thứ 2 -ngày 20").dueAt).toEqual(new Date(2026, 11, 20, 6, 0));
+  });
+  it("chuẩn hoá khoảng trắng và ký tự đặc biệt", () => {
+    expect(p("  Họp \u00A0 nhóm   -8   giờ \t 5  phút  ").clean).toBe("Họp nhóm");
+    expect(p("a \u2013gq").quadrant).toBe(1); // gạch ngang en dash
+    expect(p("a -14\uFF1A30").dueAt).toEqual(new Date(2026, 11, 5, 14, 30)); // dấu : toàn góc
+    expect(p("a -25\uFF0F12").dueAt).toEqual(new Date(2026, 11, 25, 6, 0));
+    expect(p("a -thu\u0301\u0301 hai".normalize("NFD")).dueAt).toBeNull(); // rác -> không nhận bậy
+    expect(p("a -th\u1ee9 hai".normalize("NFD")).dueAt).toEqual(new Date(2026, 11, 7, 6, 0)); // dấu tổ hợp
+  });
+});
+
 describe("task", () => {
   it("ưu tiên: gq lên trước, không đặt xuống cuối; tick xong rớt xuống", () => {
     const s = new Store();

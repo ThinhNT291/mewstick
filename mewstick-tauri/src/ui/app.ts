@@ -12,6 +12,8 @@ const PAGES = [
   { id: "settings", title: "Cài đặt", icon: "gear" },
 ] as const;
 
+/** Hue đi qua lại trong dải xanh 205°–265° (sóng tam giác, 12°/dòng) để màu khác nhau nhưng luôn cùng tông navy. */
+const rainbowHue = (i: number) => { const period = 10, k = i % (period * 2), t = k < period ? k : period * 2 - k; return 205 + t * 6; };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 
@@ -106,8 +108,8 @@ export class App {
     if (!input) {
       host.innerHTML = `
         <div class="field">
-          <input id="newtask" placeholder="Gõ việc & Enter (kèm mã: -gq, -13:30, -25/12)" autocomplete="off" enterkeyhint="done" />
-          <button class="iconbtn" id="help" title="Hướng dẫn gõ tắt">?</button>
+          <input id="newtask" placeholder="Gõ việc & Enter (kèm mã: -gq -14:30 -thứ 2 -ngày 25)" autocomplete="off" enterkeyhint="done" />
+          <button class="iconbtn" id="help" title="Hướng dẫn gõ tắt">${icon("help")}</button>
         </div>
         <div id="extra"></div>`;
       input = $("#newtask", host) as HTMLInputElement;
@@ -132,10 +134,12 @@ export class App {
           <input type="date" id="pd" /><input type="time" id="pt" /></div></div>`;
       extra.querySelectorAll<HTMLElement>("[data-q]").forEach((b) => b.addEventListener("click", () => this.submitNew(+b.dataset.q! as Quadrant)));
     } else if (this.showHelp) {
-      extra.innerHTML = `<div class="panel"><h4>Gõ tắt</h4>
+      extra.innerHTML = `<div class="panel"><h4>Gõ tắt (mã nào cũng bắt đầu bằng dấu <code>-</code>, không phân biệt hoa/thường)</h4>
         <div><code>-gq</code> Gấp &amp; Quan trọng · <code>-kq</code> Quan trọng · <code>-gk</code> Gấp · <code>-kk</code> Còn lại</div>
-        <div style="margin-top:6px"><code>-hh:mm</code> đặt giờ (ngày mặc định hôm nay) · <code>-dd/mm</code> đặt ngày (giờ mặc định 06:00)</div>
-        <div class="muted" style="margin-top:6px">Ví dụ: <b>Họp nhóm -gq -14:30 -25/12</b></div></div>`;
+        <div style="margin-top:6px"><b>Giờ (24h):</b> <code>-14:30</code> · <code>-8 giờ 5 phút</code> · <code>-8 giờ</code> · <code>-8h30</code></div>
+        <div style="margin-top:4px"><b>Ngày:</b> <code>-25/12</code> · <code>-25/12/27</code> · <code>-ngày 25 tháng 12 năm 2027</code> · <code>-ngày 25</code> (thiếu tháng/năm lấy hiện tại)</div>
+        <div style="margin-top:4px"><b>Thứ:</b> <code>-thứ hai</code> … <code>-thứ bảy</code> · <code>-thứ 2</code> … <code>-thứ 7</code> · <code>-chủ nhật</code> (lần tới, không tính hôm nay)</div>
+        <div class="muted" style="margin-top:6px">Chỉ có giờ → hôm nay. Chỉ có ngày/thứ → 06:00. Ví dụ: <b>Họp nhóm -gq -thứ 6 -14 giờ 30 phút</b></div></div>`;
     } else extra.innerHTML = "";
   }
 
@@ -208,11 +212,11 @@ export class App {
       const due = t.dueAt ? fromLocalIso(t.dueAt) : null;
       const late = due && !t.isDone && due < new Date();
       // Task chưa đặt ưu tiên: mỗi dòng lệch 18° hue so với dòng trước (như bản WPF) cho dải màu chuyển dần.
-      if (!t.quadrant) el.style.setProperty("--h", String((index * 18) % 360));
+      if (!t.quadrant) el.style.setProperty("--h", String(rainbowHue(index)));
       el.className = `row task${q}${!t.quadrant ? " rainbow" : ""}${t.groupId ? " member" : ""}${t.isDone ? " done" : ""}${isDragging ? " dragging" : ""}`;
       el.innerHTML = `<button class="check" data-act="done" role="checkbox" aria-checked="${t.isDone}" aria-label="Hoàn thành">${icon("check")}</button>
         ${content}
-        ${due ? `<button class="chip due${late ? " late" : ""}" data-act="remind" title="Sửa nhắc hẹn">⏰ ${fmtDue(due)}</button>` : ""}
+        ${due ? `<button class="chip due${late ? " late" : ""}" data-act="remind" title="Sửa nhắc hẹn">${icon("clock")}${fmtDue(due)}</button>` : ""}
         <button class="more" data-act="menu" aria-label="Tuỳ chọn">${icon("more")}</button>`;
     }
     const input = el.querySelector<HTMLInputElement>("input.edit");

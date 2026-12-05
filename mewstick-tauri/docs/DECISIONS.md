@@ -14,6 +14,9 @@
 | D10 | Định dạng JSON mới (camelCase, `version: 2`) + có nút **nhập từ tasks.json của bản WPF**. | Không mất dữ liệu cũ khi chuyển. | 2026-12-05 |
 | D11 | Phím tắt toàn cục (Ctrl+Alt+N / Ctrl+Alt+M / Win+Ctrl+G, dự phòng Ctrl+Alt+G) chỉ trên desktop. | Android không có khái niệm này. | 2026-12-05 |
 | D12 | Git: nhánh riêng `claude/mewstick-tauri`, người dùng tự merge. (Bản WPF vẫn dùng nhánh `claude/mewstick-fix-build`.) | Yêu cầu người dùng. | 2026-12-05 |
+| D13 | Icon dùng **Heroicons (outline)** — bộ icon của Tailwind. | Yêu cầu người dùng; đồng bộ nét, đổi màu theo `currentColor`. | 2026-12-05 |
+| D14 | Màu dòng chưa đặt ưu tiên: cùng dải xanh navy (hue 205–265°), **sáng hơn nền** một chút, đổi dần theo dòng; ô nhập có kiểu dòng task (không bo góc/padding ngoài). | Yêu cầu người dùng: khác nhau nhưng không chói. | 2026-12-05 |
+| D15 | Nhận diện thời gian mở rộng: giờ/ngày bằng chữ tiếng Việt, thứ trong tuần; thứ = lần tới, không tính hôm nay. | Yêu cầu người dùng; "hôm nay" hiếm khi là ý người gõ thứ trùng hôm nay. | 2026-12-05 |
 
 ## Giữ nguyên hành vi từ bản WPF
 - Gõ tắt `-gq -kq -gk -kk`, `-hh:mm`, `-dd/mm`; Enter lần đầu không mã → hỏi mức ưu tiên; Enter lần hai → thêm không mã.

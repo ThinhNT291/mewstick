@@ -144,7 +144,8 @@ export class Store {
     if (task.quadrant) s += ` -${quadrantCode(task.quadrant)}`;
     if (task.dueAt) {
       const d = fromLocalIso(task.dueAt);
-      s += ` -${fmtTime(d)} -${fmtDayMonth(d)}`;
+      const yr = d.getFullYear() === new Date().getFullYear() ? "" : `/${d.getFullYear()}`;
+      s += ` -${fmtTime(d)} -${fmtDayMonth(d)}${yr}`;
     }
     return s;
   }

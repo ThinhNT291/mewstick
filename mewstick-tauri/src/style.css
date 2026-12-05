@@ -27,7 +27,7 @@ body {
 }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
-svg.ic { width: 20px; height: 20px; fill: currentColor; flex: none; }
+svg.ic { width: 20px; height: 20px; flex: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ===== Khung: sidebar khi rộng, bottom bar khi hẹp ===== */
@@ -56,7 +56,7 @@ svg.ic { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .iconbtn { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); }
 .iconbtn:hover { background: var(--surface2); color: var(--text); }
 .iconbtn.on { color: var(--accent); background: var(--surface2); }
-.iconbtn svg.ic { width: 17px; height: 17px; }
+.iconbtn svg.ic { width: 18px; height: 18px; }
 .desktop-only { display: none; }
 .is-desktop .desktop-only { display: grid; }
 
@@ -64,15 +64,16 @@ svg.ic { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .page { display: none; flex: 1; min-height: 0; flex-direction: column; }
 .page.active { display: flex; }
 .scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 8px 12px 16px; }
+#scroll { padding-top: 0; padding-left: 0; padding-right: 0; }
 .pagehead { font-size: 15px; font-weight: 800; margin: 4px 0 10px; }
 
 /* ===== Ô nhập ===== */
-.composer { padding: 10px 12px 4px; position: relative; }
-.composer .field { display: flex; gap: 6px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 2px 4px 2px 12px; }
-.composer .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
-.composer input { flex: 1; border: 0; outline: 0; background: none; padding: 9px 0; user-select: text; -webkit-user-select: text; min-width: 0; }
+.composer { padding: 0; position: relative; border-bottom: 1px solid var(--border); background: var(--surface); }
+.composer .field { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 6px 4px 6px 10px; border-left: 4px solid var(--accent); }
+.composer .field:focus-within { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.composer input { flex: 1; border: 0; outline: 0; background: none; padding: 0; user-select: text; -webkit-user-select: text; min-width: 0; }
 .composer input::placeholder { color: var(--muted); }
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 8px; box-shadow: var(--shadow); }
+.panel { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 12px; box-shadow: var(--shadow); }
 .panel h4 { margin: 0 0 6px; font-size: 12px; }
 .panel .muted, .muted { color: var(--muted); }
 .panel code, .chip.code { background: var(--surface2); border-radius: 4px; padding: 0 5px; font-weight: 700; }
@@ -86,10 +87,11 @@ svg.ic { width: 20px; height: 20px; fill: currentColor; flex: none; }
 /* ===== Danh sách ===== */
 .list { position: relative; }
 .row { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 4px 6px 10px; background: var(--surface); border-bottom: 1px solid var(--border); position: relative; touch-action: pan-y; }
-.row.task { border-left: 4px solid transparent; background: color-mix(in srgb, var(--c, transparent) 11%, var(--surface)); border-left-color: var(--c, transparent); }
+.row.task { border-left: 4px solid transparent; background: color-mix(in srgb, var(--c, transparent) 8%, var(--surface)); border-left-color: var(--c, transparent); }
 .row.p1 { --c: var(--p1); } .row.p2 { --c: var(--p2); } .row.p3 { --c: var(--p3); } .row.p4 { --c: var(--p4); }
-.row.rainbow { background: hsl(var(--h) 42% 93%); border-left-color: hsl(var(--h) 55% 58%); }
-:root[data-theme="dark"] .row.rainbow { background: hsl(var(--h) 28% 20%); border-left-color: hsl(var(--h) 45% 55%); }
+/* Dòng chưa đặt ưu tiên: cùng dải xanh navy với nền (hue 205–265), sáng hơn nền một chút, đổi dần theo dòng. */
+.row.rainbow { background: hsl(var(--h) 55% 98%); border-left-color: hsl(var(--h) 50% 62%); }
+:root[data-theme="dark"] .row.rainbow { background: hsl(var(--h) 32% 17%); border-left-color: hsl(var(--h) 45% 52%); }
 .row.member { margin-left: 14px; }
 .row.done .content { text-decoration: line-through; color: var(--muted); }
 .row.done { opacity: .78; }
@@ -97,8 +99,9 @@ svg.ic { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .row .content.edit { user-select: text; }
 .row input.edit { width: 100%; background: var(--surface2); border: 1px solid var(--accent); border-radius: 6px; padding: 5px 8px; color: var(--text); user-select: text; -webkit-user-select: text; }
 .check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; flex: none; color: transparent; }
-.check svg.ic { width: 13px; height: 13px; }
+.check svg.ic { width: 13px; height: 13px; stroke-width: 3; }
 .done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip svg.ic { width: 12px; height: 12px; stroke-width: 2; vertical-align: -2px; margin-right: 2px; }
 .chip { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: var(--surface2); color: var(--muted); white-space: nowrap; }
 .chip.due { color: var(--accent); }
 .chip.late { color: var(--danger); }

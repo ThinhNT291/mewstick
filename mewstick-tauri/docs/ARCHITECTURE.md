@@ -81,3 +81,15 @@ Task trỏ tới group không tồn tại tự ra ngoài group. `order` của he
 
 ## Responsive
 `@media (max-width: 559.98px)`: ẩn sidebar, hiện bottom bar (4 nút, có `env(safe-area-inset-bottom)`). Cùng một danh sách nút `PAGES` render vào cả hai.
+
+## Quy tắc nhận diện giờ/ngày (`core/parser.ts`)
+Chuẩn hoá trước (`normalizeInput`): NFC, mọi khoảng trắng lạ → 1 dấu cách, gạch ngang Unicode → `-`, `：`/`／` toàn góc → `:` `/`.
+Mọi mã phải có **`-` ngay trước** (đầu chuỗi hoặc sau dấu cách), không phân biệt hoa/thường, nhận cả gõ không dấu.
+
+| Loại | Dạng nhận | Ghi chú |
+|---|---|---|
+| Ưu tiên | `-gq -kq -gk -kk` | |
+| Giờ | `-14:30`, `-8 giờ 5 phút`, `-8 giờ 30`, `-8 giờ`, `-8h30` | 24 giờ; phút bỏ trống = 0; giờ > 23 hoặc phút > 59 → để nguyên chữ |
+| Ngày | `-25/12`, `-25/12/27`, `-25/12/2027`, `-ngày 25 tháng 12 năm 2027`, `-ngày 25/12/27`, `-ngày 25` | thiếu tháng/năm lấy hiện tại; năm 2 chữ số = 20xx; ngày không tồn tại (31/02) → để nguyên chữ |
+| Thứ | `-thứ hai`…`-thứ bảy`, `-thứ 2`…`-thứ 7`, `-chủ nhật`, `-cn` | lần tới của thứ đó, **không tính hôm nay** (hôm nay thứ bảy + `-thứ bảy` = thứ bảy tuần sau) |
+Tổ hợp: ngày cụ thể thắng thứ. Chỉ có giờ → hôm nay. Chỉ có ngày/thứ → 06:00. Chữ không có `-` phía trước (vd. "hẹn thứ hai") KHÔNG bị nhận.
