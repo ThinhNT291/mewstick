@@ -42,3 +42,8 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Vùng "Thả vào đây để đưa ra khỏi group" xuất hiện khi kéo task đang ở trong group.
 - Hoàn thành tất cả / bỏ hoàn thành tất cả trong group; đổi màu group; ✓ khi group xong.
 - 40 test.
+
+## 2.0.0-alpha.8
+- Parser: `9h`, `21h`, `10h30`, `9 giờ` nhận cả khi không có dấu `-`; thêm buổi `-sáng/-trưa/-chiều/-tối/-đêm` (+ nay/mai/mốt/thứ…), giờ mặc định theo buổi, đổi 12h→24h khi kèm giờ. 46 test.
+- Icon mới: ô vuông trắng + dấu tick xanh lá dày, không vòng tròn; áp dụng cho app, tray, installer, sidebar.
+- Chấm đỏ trên icon khay và taskbar (Windows overlay) khi có việc quá giờ chưa tick.

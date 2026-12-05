@@ -39,7 +39,7 @@ describe("parser: giờ/ngày bằng chữ", () => {
     expect(p("a -25 giờ").clean).toBe("a -25 giờ");
   });
   it("phải có dấu - ngay trước, chữ thường không bị nhận", () => {
-    expect(p("hẹn 8 giờ 5 phút").dueAt).toBeNull();
+    expect(p("hẹn 8 giờ 5 phút").dueAt).toEqual(new Date(2026, 11, 5, 8, 5)); // giờ có đơn vị: không cần dấu -
     expect(p("hẹn thứ hai").dueAt).toBeNull();
     expect(p("hẹn ngày 15").dueAt).toBeNull();
     expect(p("5-8 giờ").dueAt).toBeNull();
@@ -367,5 +367,68 @@ describe("group nâng cao", () => {
     const a = s.addFromText("a")!, b = s.addFromText("b")!;
     expect(s.reorderOver(a, b, true)).toBe(true);
     expect(s.tasks.map((t) => t.content)).toEqual(["b", "a"]);
+  });
+});
+
+describe("parser: buổi trong ngày và giờ không cần dấu -", () => {
+  const now = new Date(2026, 11, 5, 10, 0); // thứ bảy
+  const p = (t: string) => parseInput(t, now);
+  it("9h, 21h, 10h30, 9 giờ nhận cả khi không có dấu -", () => {
+    expect(p("họp 9h").dueAt).toEqual(new Date(2026, 11, 5, 9, 0));
+    expect(p("họp 21h").dueAt).toEqual(new Date(2026, 11, 5, 21, 0));
+    expect(p("họp 10h30").dueAt).toEqual(new Date(2026, 11, 5, 10, 30));
+    expect(p("họp 9 giờ").dueAt).toEqual(new Date(2026, 11, 5, 9, 0));
+    expect(p("họp 8 giờ 5 phút nhé").dueAt).toEqual(new Date(2026, 11, 5, 8, 5));
+    expect(p("họp 21h").clean).toBe("họp");
+    expect(p("họp -21h -ngày mai").dueAt).toEqual(new Date(2026, 11, 6, 21, 0));
+  });
+  it("không nhận nhầm: dính chữ, số lớn", () => {
+    expect(p("5-8 giờ").dueAt).toBeNull();
+    expect(p("v10h30").dueAt).toBeNull();
+    expect(p("họp 25h").dueAt).toBeNull();
+    expect(p("họp 25h").clean).toBe("họp 25h");
+  });
+  it("sáng/chiều/tối + nay/mai, không kèm giờ dùng giờ mặc định", () => {
+    expect(p("a -sáng mai").dueAt).toEqual(new Date(2026, 11, 6, 6, 0));
+    expect(p("a -chiều nay").dueAt).toEqual(new Date(2026, 11, 5, 18, 0));
+    expect(p("a -trưa nay").dueAt).toEqual(new Date(2026, 11, 5, 12, 0));
+    expect(p("a -tối mai").dueAt).toEqual(new Date(2026, 11, 6, 19, 0));
+    expect(p("a -SÁNG MAI").clean).toBe("a");
+    expect(p("a -chieu nay").dueAt).toEqual(new Date(2026, 11, 5, 18, 0));
+    expect(p("a -chiều").dueAt).toEqual(new Date(2026, 11, 5, 18, 0)); // đứng riêng = hôm nay
+    expect(p("a -sáng thứ 2").dueAt).toEqual(new Date(2026, 11, 7, 6, 0));
+    expect(p("a -chiều ngày mai").dueAt).toEqual(new Date(2026, 11, 6, 18, 0));
+  });
+  it("buổi + giờ cụ thể đổi sang 24h", () => {
+    expect(p("a -chiều nay -3 giờ").dueAt).toEqual(new Date(2026, 11, 5, 15, 0));
+    expect(p("a -tối mai -9h30").dueAt).toEqual(new Date(2026, 11, 6, 21, 30));
+    expect(p("a -sáng mai -9h").dueAt).toEqual(new Date(2026, 11, 6, 9, 0));
+    expect(p("a -trưa -1 giờ").dueAt).toEqual(new Date(2026, 11, 5, 13, 0));
+    expect(p("a -đêm nay -12 giờ").dueAt).toEqual(new Date(2026, 11, 5, 0, 0));
+    expect(p("a -chiều nay -15 giờ").dueAt).toEqual(new Date(2026, 11, 5, 15, 0)); // đã là 24h
+  });
+  it("chữ thường chứa buổi không có dấu - thì không nhận", () => {
+    expect(p("họp chiều nay").dueAt).toBeNull();
+    expect(p("họp chiều nay").clean).toBe("họp chiều nay");
+  });
+});
+
+describe("chấm đỏ quá hạn", () => {
+  it("chỉ tính task có hẹn, quá giờ, chưa tick", () => {
+    const s = new Store();
+    const now = new Date(2026, 11, 5, 12, 0);
+    expect(s.hasOverdue(now)).toBe(false);
+    const a = s.addFromText("a -ngày 6")!;
+    expect(s.hasOverdue(now)).toBe(false); // chưa tới giờ
+    const b = s.addFromText("b -ngày 4")!;
+    expect(s.hasOverdue(now)).toBe(true);
+    s.markNotified(b);
+    expect(s.hasOverdue(now)).toBe(true); // đã báo nhưng chưa tick vẫn còn chấm
+    s.toggleDone(b);
+    expect(s.hasOverdue(now)).toBe(false);
+    s.setDue(a, new Date(2026, 11, 5, 11, 0));
+    expect(s.hasOverdue(now)).toBe(true);
+    s.deleteTask(a);
+    expect(s.hasOverdue(now)).toBe(false);
   });
 });

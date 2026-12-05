@@ -33,8 +33,11 @@ async function boot(): Promise<void> {
       store.markNotified(t);
     }
   };
-  setInterval(check, 30_000);
+  const badge = () => void platform.setBadge(store.hasOverdue());
+  setInterval(() => { check(); badge(); }, 30_000);
+  store.onChange(badge); // tick xong / đổi giờ hẹn thì cập nhật chấm đỏ ngay
   check();
+  badge();
 
   void platform.registerShortcuts({
     quickAdd: () => void platform.openQuick(),

@@ -196,6 +196,11 @@ export class Store {
     this.emit();
   }
 
+  /** Có task quá giờ hẹn mà chưa tick xong (kể cả đã báo) — để hiện chấm đỏ trên icon. */
+  hasOverdue(now: Date = new Date()): boolean {
+    return this.tasks.some((t) => !t.isGroupHeader && !t.isDone && t.dueAt !== null && fromLocalIso(t.dueAt) <= now);
+  }
+
   /** Task đến hạn mà chưa báo. */
   dueTasks(now: Date = new Date()): Task[] {
     return this.tasks.filter(

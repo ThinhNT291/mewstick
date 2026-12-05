@@ -24,6 +24,10 @@
 | D20 | **Xuất/nhập sao lưu** JSON; nhập chỉ thêm mục chưa có (theo id), tự nhận file bản WPF hoặc bản này. | Không ghi đè dữ liệu. | 2026-12-05 |
 | D21 | **Group hoàn thiện:** tạo group rỗng (nút thư mục+), thêm việc thẳng vào group (nút + trên tiêu đề → ô nhập có chip "đang thêm vào"), kéo đổi chỗ task cùng ưu tiên trong group, vùng "thả để đưa ra khỏi group" khi kéo task đang ở trong group, hoàn thành/bỏ hoàn thành cả group, đổi màu group (7 màu, chữ trắng đạt AA), dấu ✓ trên huy hiệu khi group xong. | Bản WPF chỉ tạo group từ một task, không thêm trực tiếp, không sắp xếp tay, muốn đưa task ra khỏi group phải thả lên task lẻ (không có thì bó tay). | 2026-12-05 |
 | D22 | **Thứ tự trong group:** giữa các mức ưu tiên luôn theo ưu tiên (gq<kq<gk<kk<chưa đặt); chỉ trong cùng mức mới xếp tay; task xong xếp theo thời điểm tick. | Giữ bản sắc Eisenhower của app; không để xếp tay phá thứ tự ưu tiên. | 2026-12-05 |
+| D23 | **Icon app mới:** ô vuông bo góc nền trắng, dấu tick xanh lá đậm (#1b8a4c) nét dày, bỏ vòng tròn; tile gần sát mép (lề 1.5%) để không "chìm" trên taskbar tối. Ảnh huy hiệu cũ không còn dùng. | Phản hồi người dùng: icon taskbar nhỏ, chìm. | 2026-12-05 |
+| D24 | **Chấm đỏ** trên icon khay + taskbar khi có việc tới giờ mà chưa tick; mất khi tick/xoá/dời giờ hẹn. | Yêu cầu người dùng. | 2026-12-05 |
+| D25 | Buổi trong ngày mặc định: sáng 6h, trưa 12h, chiều 18h (= 6h chiều), tối 19h, đêm 22h. | Người dùng nói "không kèm giờ thì mặc định 6h"; hiểu là 6h của buổi đó. Có thể đổi trong `PERIOD_DEFAULT` (parser.ts). | 2026-12-05 |
+| D26 | Giờ có đơn vị (9h, 21h, 10h30, 9 giờ) nhận cả khi không có dấu `-`. Các dạng còn lại (hh:mm, ngày, thứ, buổi) vẫn cần `-`. | Yêu cầu người dùng; dạng có đơn vị hiếm khi nhầm với chữ thường. | 2026-12-05 |
 
 ## Giữ nguyên hành vi từ bản WPF
 - Gõ tắt `-gq -kq -gk -kk`, `-hh:mm`, `-dd/mm`; Enter lần đầu không mã → hỏi mức ưu tiên; Enter lần hai → thêm không mã.

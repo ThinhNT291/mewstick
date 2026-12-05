@@ -147,3 +147,11 @@ export async function runQuickWindow(): Promise<void> {
   });
   input.focus();
 }
+
+/** Chấm đỏ trên icon khay + taskbar khi có việc tới giờ mà chưa tick (chỉ desktop). */
+let lastBadge: boolean | null = null;
+export async function setBadge(on: boolean): Promise<void> {
+  if (!isTauri() || lastBadge === on) return;
+  lastBadge = on;
+  try { await invoke("set_badge", { on }); } catch (e) { lastBadge = null; console.warn("setBadge", e); }
+}

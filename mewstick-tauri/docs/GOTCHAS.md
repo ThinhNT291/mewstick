@@ -37,3 +37,8 @@
 ## Ảnh / icon
 - Ảnh AI/web "trong suốt" thường **nướng sẵn nền caro** (không có kênh alpha) → phải tách: flood-fill nền từ góc qua điểm ảnh không phải màu chủ đạo, tính alpha mép theo độ bão hoà (khử caro xám/trắng), phần bên trong vòng tròn tô trắng. Script mẫu: xem SKILL-NOTES.
 - Win+F là Feedback Hub, Win+Ctrl+F (tìm PC trong domain) – tránh; dùng tổ hợp Ctrl+Alt+<phím> cho phím tắt toàn cục.
+
+## Icon khay / taskbar
+- Tray cần `TrayIconBuilder::with_id("main")` mới đổi được icon sau này (`app.tray_by_id`). `Image::from_bytes` cần feature `image-png` của tauri.
+- Overlay icon trên taskbar (`set_overlay_icon`) chỉ có trên Windows và chỉ hiện khi nút taskbar đang hiện; khi cửa sổ ẩn xuống khay thì dựa vào icon khay. Phần `cfg(windows)` KHÔNG được `cargo check` trên Linux kiểm tra → xem kết quả CI Windows.
+- Icon nhỏ (taskbar/tray) phải: nền đặc, nét dày, tile gần sát mép; vòng/chi tiết mảnh sẽ biến mất ở 16–32px.

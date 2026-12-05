@@ -93,4 +93,10 @@ Mọi mã phải có **`-` ngay trước** (đầu chuỗi hoặc sau dấu các
 | Giờ | `-14:30`, `-8 giờ 5 phút`, `-8 giờ 30`, `-8 giờ`, `-8h30` | 24 giờ; phút bỏ trống = 0; giờ > 23 hoặc phút > 59 → để nguyên chữ |
 | Ngày | `-25/12`, `-25/12/27`, `-25/12/2027`, `-ngày 25 tháng 12 năm 2027`, `-ngày 25/12/27`, `-ngày 25` | thiếu tháng/năm lấy hiện tại; năm 2 chữ số = 20xx; ngày không tồn tại (31/02) → để nguyên chữ |
 | Thứ | `-thứ hai`…`-thứ bảy`, `-thứ 2`…`-thứ 7`, `-chủ nhật`, `-cn` | lần tới của thứ đó, **không tính hôm nay** (hôm nay thứ bảy + `-thứ bảy` = thứ bảy tuần sau) |
+| Hôm nay/mai | `-hôm nay`, `-nay`, `-mai`, `-ngày mai`, `-ngày mốt`, `-ngày kia` | |
+| Buổi | `-sáng`, `-trưa`, `-chiều`, `-tối`, `-đêm`; hoặc kèm: `-chiều nay`, `-sáng mai`, `-tối thứ 6`, `-chiều ngày mai` | không kèm giờ: sáng 06:00, trưa 12:00, chiều 18:00, tối 19:00, đêm 22:00. Kèm giờ thì đổi sang 24h: chiều/tối +12 (nếu <12), đêm 12→0 và 6–11→+12, trưa ≤4→+12. Đứng riêng = hôm nay |
+**Giờ có đơn vị không cần dấu `-`:** `9h`, `21h`, `10h30`, `9 giờ`, `8 giờ 5 phút` (chữ thường hiếm khi trùng). Lưu ý "tập 2h mỗi ngày" sẽ bị hiểu là 02:00 — hãy gõ cách khác (vd. "tập 2 tiếng").
 Tổ hợp: ngày cụ thể thắng thứ. Chỉ có giờ → hôm nay. Chỉ có ngày/thứ → 06:00. Chữ không có `-` phía trước (vd. "hẹn thứ hai") KHÔNG bị nhận.
+
+## Chấm đỏ báo việc quá giờ
+`Store.hasOverdue()` (task có hẹn, quá giờ, chưa tick; kể cả đã báo) → `platform.setBadge(bool)` mỗi 30s và mỗi lần dữ liệu đổi → lệnh Rust `set_badge`: đổi icon khay (`icons/tray.png` ↔ `tray-badge.png`, tray id `"main"`) và trên Windows đặt/xoá overlay icon (`icons/overlay-dot.png`) lên nút taskbar. Chỉ gọi khi trạng thái đổi.

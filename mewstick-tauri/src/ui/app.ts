@@ -165,8 +165,9 @@ export class App {
     } else if (this.showHelp) {
       extra.innerHTML = `<div class="panel"><h4>Gõ tắt (mã nào cũng bắt đầu bằng dấu <code>-</code>, không phân biệt hoa/thường)</h4>
         <div><code>-gq</code> Gấp &amp; Quan trọng · <code>-kq</code> Quan trọng · <code>-gk</code> Gấp · <code>-kk</code> Còn lại</div>
-        <div style="margin-top:6px"><b>Giờ (24h):</b> <code>-14:30</code> · <code>-8 giờ 5 phút</code> · <code>-8 giờ</code> · <code>-8h30</code></div>
+        <div style="margin-top:6px"><b>Giờ (24h):</b> <code>-14:30</code> · <code>-8 giờ 5 phút</code> · <code>9h</code> · <code>21h</code> · <code>10h30</code> <span class="muted">(9h/21h/10h30/9 giờ không cần dấu <code>-</code>)</span></div>
         <div style="margin-top:4px"><b>Ngày:</b> <code>-25/12</code> · <code>-25/12/27</code> · <code>-ngày 25 tháng 12 năm 2027</code> · <code>-ngày 25</code> (thiếu tháng/năm lấy hiện tại)</div>
+        <div style="margin-top:4px"><b>Hôm nay / mai:</b> <code>-hôm nay</code> · <code>-mai</code> · <code>-ngày mốt</code> · <b>Buổi:</b> <code>-sáng mai</code> · <code>-chiều nay</code> · <code>-tối thứ 6</code> (không kèm giờ: sáng 6h, trưa 12h, chiều 18h, tối 19h; kèm giờ thì đổi sang 24h: <code>-chiều -3 giờ</code> = 15:00)</div>
         <div style="margin-top:4px"><b>Thứ:</b> <code>-thứ hai</code> … <code>-thứ bảy</code> · <code>-thứ 2</code> … <code>-thứ 7</code> · <code>-chủ nhật</code> (lần tới, không tính hôm nay)</div>
         <div class="muted" style="margin-top:6px">Chỉ có giờ → hôm nay. Chỉ có ngày/thứ → 06:00. Ví dụ: <b>Họp nhóm -gq -thứ 6 -14 giờ 30 phút</b></div></div>`;
     } else extra.innerHTML = "";

@@ -61,6 +61,35 @@ async fn open_quick(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Chấm đỏ báo "có việc tới giờ chưa tick": đổi icon khay + (Windows) icon phủ trên nút taskbar.
+#[cfg(desktop)]
+#[tauri::command]
+fn set_badge(app: AppHandle, on: bool) -> Result<(), String> {
+    use tauri::image::Image;
+
+    if let Some(tray) = app.tray_by_id("main") {
+        let bytes: &[u8] = if on {
+            include_bytes!("../icons/tray-badge.png")
+        } else {
+            include_bytes!("../icons/tray.png")
+        };
+        let img = Image::from_bytes(bytes).map_err(|e| e.to_string())?;
+        tray.set_icon(Some(img)).map_err(|e| e.to_string())?;
+    }
+    #[cfg(windows)]
+    {
+        if let Some(w) = app.get_webview_window("main") {
+            let overlay = if on {
+                Some(Image::from_bytes(include_bytes!("../icons/overlay-dot.png")).map_err(|e| e.to_string())?)
+            } else {
+                None
+            };
+            w.set_overlay_icon(overlay).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(desktop)]
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -76,7 +105,7 @@ pub fn run() {
 
     #[cfg(desktop)]
     {
-        builder = builder.invoke_handler(tauri::generate_handler![load_data, save_data, open_quick]);
+        builder = builder.invoke_handler(tauri::generate_handler![load_data, save_data, open_quick, set_badge]);
     }
     #[cfg(not(desktop))]
     {
@@ -118,7 +147,7 @@ pub fn run() {
                 let quit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
                 let menu = Menu::with_items(app, &[&quick, &show, &quit])?;
 
-                TrayIconBuilder::new()
+                TrayIconBuilder::with_id("main")
                     .icon(app.default_window_icon().unwrap().clone())
                     .tooltip("Mewstick")
                     .menu(&menu)
