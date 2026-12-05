@@ -41,7 +41,17 @@ public partial class MainWindow : Window
         Topmost = _settings.Current.IsPinned;
 
         ThemeToggle.IsChecked = ThemeService.IsDark;
+        ThemeCheck.IsChecked = ThemeService.IsDark;
+        PinCheck.IsChecked = Topmost;
+        StartupCheck.IsChecked = StartupService.IsEnabled();
         UpdateThemeToggleIcon();
+
+        // Mở trang Cài đặt thì đọc lại trạng thái "Khởi động cùng Windows" (có thể vừa bật/tắt ở menu khay)
+        MainTabControl.SelectionChanged += (sender, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, MainTabControl))
+                StartupCheck.IsChecked = StartupService.IsEnabled();
+        };
 
         // Nhớ vị trí/kích thước: đợi người dùng kéo/thả xong rồi mới ghi file
         _saveBoundsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
@@ -102,9 +112,14 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
-    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    private void ThemeToggle_Click(object sender, RoutedEventArgs e) => SetTheme(ThemeToggle.IsChecked == true);
+
+    private void SettingsTheme_Click(object sender, RoutedEventArgs e) => SetTheme(ThemeCheck.IsChecked == true);
+
+    private void SetTheme(bool dark)
     {
-        bool dark = ThemeToggle.IsChecked == true;
+        ThemeToggle.IsChecked = dark;
+        ThemeCheck.IsChecked = dark;
         ThemeService.Apply(dark);
         _settings.Current.IsDarkTheme = dark;
         _settings.Save();
@@ -172,9 +187,19 @@ public partial class MainWindow : Window
 
     private void PinToggle_Click(object sender, RoutedEventArgs e) => ApplyPin();
 
+    private void SettingsPin_Click(object sender, RoutedEventArgs e)
+    {
+        PinToggle.IsChecked = PinCheck.IsChecked == true;
+        ApplyPin();
+    }
+
+    private void SettingsStartup_Click(object sender, RoutedEventArgs e) =>
+        StartupService.SetEnabled(StartupCheck.IsChecked == true);
+
     private void ApplyPin()
     {
         Topmost = PinToggle.IsChecked == true;
+        PinCheck.IsChecked = Topmost;
         _settings.Current.IsPinned = Topmost;
         _settings.Save();
     }
@@ -186,8 +211,11 @@ public partial class MainWindow : Window
         ApplyPin();
     }
 
-    public void SetPinHotkeyHint(string hotkey) =>
+    public void SetPinHotkeyHint(string hotkey)
+    {
         PinToggle.ToolTip = $"Ghim luôn trên cùng ({hotkey})";
+        PinHotkeyText.Text = hotkey;
+    }
 
     private void HideButton_Click(object sender, RoutedEventArgs e)
     {

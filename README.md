@@ -95,3 +95,9 @@ Nút X trên cửa sổ chính chỉ ẩn app (vẫn chạy nền qua tray) — 
   `IsDone` cập nhật UI ngay khi tick, nhưng việc ghi xuống JSON hiện chỉ chạy khi
   đóng app hoặc thêm/xóa task — nếu muốn lưu ngay khi tick checkbox, subscribe
   `PropertyChanged` của từng `TaskItem` trong `MainViewModel` và gọi `Persist()`.
+
+## Giao diện điều hướng
+
+- Cửa sổ rộng (>= 560px): sidebar bên trái với 4 trang — Công việc, Thống kê, Đã xóa, Cài đặt.
+- Cửa sổ hẹp (< 560px): sidebar ẩn, các trang chuyển xuống thanh bottom bar.
+- Trang Cài đặt chứa: giao diện tối, ghim cửa sổ, khởi động cùng Windows và bảng phím tắt.

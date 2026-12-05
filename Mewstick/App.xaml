@@ -25,6 +25,10 @@
         <SolidColorBrush x:Key="QuickBorderBrush" Color="#B8B8B3"/>
         <SolidColorBrush x:Key="QuickInputBorderBrush" Color="#8A8A85"/>
         <SolidColorBrush x:Key="QuickHintBrush" Color="#6E6E68"/>
+        <SolidColorBrush x:Key="NavBackgroundBrush" Color="#F3F3F1"/>
+        <SolidColorBrush x:Key="NavHoverBrush" Color="#EAEAE7"/>
+        <SolidColorBrush x:Key="NavSelectedBrush" Color="#E4ECFB"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#3B6FD6"/>
         <!-- Mức ưu tiên: thanh màu bên trái (cố định) + nền nhạt cùng tông (đổi theo giao diện) -->
         <SolidColorBrush x:Key="PrioGqBgBrush" Color="#FFF1F2"/>
         <SolidColorBrush x:Key="PrioKqBgBrush" Color="#F5F3FF"/>
