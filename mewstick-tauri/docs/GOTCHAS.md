@@ -9,6 +9,8 @@
 - `decorations:false` → phải tự có vùng kéo (`data-tauri-drag-region`) và quyền `core:window:allow-start-dragging`.
 - `CloseRequested` + `prevent_close` + `hide` = ẩn xuống khay. Nhớ có đường thoát thật (menu khay).
 
+- **Windows: Vite sập với `EBUSY ... src-tauri\\target\\...`** → Vite đang watch `src-tauri/target` lúc cargo build. Cấu hình `server.watch.ignored: ["**/src-tauri/**"]` trong `vite.config.ts` (có sẵn từ alpha.3).
+
 ## Web/UI
 - **HTML5 drag & drop không chạy trên Android WebView** → dùng pointer events. Trên cảm ứng cần `touchmove` listener `{passive:false}` + `preventDefault` khi đang kéo, nếu không trang cuộn theo ngón tay.
 - Sau khi kéo thả trình duyệt vẫn bắn `click` → chặn click ngắn hạn, nếu không group bị thu gọn nhầm.
