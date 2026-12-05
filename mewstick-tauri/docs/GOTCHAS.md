@@ -1,0 +1,24 @@
+# Lỗi thường gặp & lưu ý
+
+## Tauri / Rust
+- **`cargo check` trên Linux cần thư viện hệ thống**: `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev patchelf`. Không có thì lỗi `webkit2gtk-sys`.
+- **Permission trong capabilities phải khớp plugin đã cài** — `tauri-build` kiểm tra lúc build. Thêm plugin = thêm cả `Cargo.toml`, `lib.rs` (`.plugin(...)`), `package.json` (`@tauri-apps/plugin-*`) và capability.
+- **Plugin desktop-only** (global-shortcut, autostart, window-state, single-instance) phải đặt dưới `[target.'cfg(not(any(target_os="android", target_os="ios")))'.dependencies]` và `#[cfg(desktop)]`, nếu không build Android sẽ lỗi.
+- `npx tauri icon` cần chạy **sau khi** có `src-tauri/tauri.conf.json`, và ảnh nguồn vuông, tốt nhất ≥ 1024px.
+- Tauri 2 `app.default_window_icon()` chỉ có khi có icon trong bundle; tray dùng nó.
+- `decorations:false` → phải tự có vùng kéo (`data-tauri-drag-region`) và quyền `core:window:allow-start-dragging`.
+- `CloseRequested` + `prevent_close` + `hide` = ẩn xuống khay. Nhớ có đường thoát thật (menu khay).
+
+## Web/UI
+- **HTML5 drag & drop không chạy trên Android WebView** → dùng pointer events. Trên cảm ứng cần `touchmove` listener `{passive:false}` + `preventDefault` khi đang kéo, nếu không trang cuộn theo ngón tay.
+- Sau khi kéo thả trình duyệt vẫn bắn `click` → chặn click ngắn hạn, nếu không group bị thu gọn nhầm.
+- Vẽ lại danh sách bằng `replaceChildren` làm mất focus ô sửa → sau khi vẽ phải focus lại `input.edit`.
+- `blur` ô sửa cũng commit: đặt `editingId=null` **trước** khi gọi lưu để không commit hai lần.
+- Dùng `element.animate` (Web Animations) cho FLIP; tôn trọng `prefers-reduced-motion`.
+- Ngày giờ: lưu ISO **không múi giờ** (giờ địa phương) vì hẹn giờ là "lúc 14:30 theo đồng hồ của tôi"; tránh `toISOString()` (ra UTC, lệch ngày).
+- `crypto.randomUUID` chỉ có ở secure context; `newId()` có dự phòng.
+- Khi test bằng Playwright: nhớ **chờ ~400ms** sau thao tác làm danh sách di chuyển (hoạt ảnh FLIP làm `boundingBox` sai) và sau khi thả (đang chặn click 250ms).
+
+## Dữ liệu
+- Bản WPF dùng khoá PascalCase và `CreatedAt` có thể kèm múi giờ/phần lẻ giây → `importLegacy` chuẩn hoá về `YYYY-MM-DDTHH:mm:ss`.
+- Task đã xoá mềm vẫn nằm trong file (thống kê & khôi phục); xoá vĩnh viễn mới thực sự bỏ.

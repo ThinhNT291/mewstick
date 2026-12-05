@@ -1,0 +1,35 @@
+# Nguyên liệu cho skill "dựng app" (gom từ dự án này)
+
+> Mục đích: về sau gộp kinh nghiệm nhiều app/web thành một bộ skill. File này chỉ ghi **những gì đã học, có thể tái dùng**; chỉnh sửa tiếp khi có dự án mới.
+
+## Quy trình đã chạy tốt
+1. **Chốt quyết định bằng bảng** (DECISIONS.md) trước khi code: lý do + ngày.
+2. **Tách logic khỏi UI ngay từ đầu** (`core/` thuần, không import DOM/framework/nền tảng) → test được trong container Linux, đổi UI/nền tảng không đụng nghiệp vụ.
+3. **Port từ bản cũ theo hành vi**: liệt kê hành vi giữ nguyên (DECISIONS.md) → viết test mô tả hành vi → mới viết UI.
+4. **Một lớp `platform.ts`** bọc mọi API nền tảng, mỗi lệnh try/catch, có fallback trình duyệt → `npm run dev` vẫn chạy để chỉnh UI nhanh và để Playwright test được.
+5. **Kiểm chứng nhiều tầng**: unit test → `tsc` → build → `cargo check` → kịch bản Playwright có ảnh chụp (nhìn ảnh thật, không chỉ assert).
+6. **Ghi rõ cái gì chưa kiểm chứng** (ROADMAP.md) thay vì nói "xong".
+
+## Mẫu tái dùng
+- **Điều hướng responsive một nguồn**: một mảng `PAGES` → render vào cả sidebar và bottom bar; đổi bằng một media query. Hợp web, desktop, mobile.
+- **Kéo thả đa nền tảng**: pointer events, chuột kéo sau ngưỡng px, cảm ứng nhấn giữ; ghost clone `position:fixed`; `elementFromPoint` với ghost tạm ẩn; tự cuộn gần mép; chặn click sau thả bằng mốc thời gian.
+- **Hoạt ảnh sắp xếp lại danh sách (FLIP)**: ghi `top` theo id → vẽ lại → `animate` từ chênh lệch về 0. Không cần thư viện.
+- **Lưu file an toàn**: ghi `.tmp` rồi rename; debounce; ghi ngay khi ẩn/đóng.
+- **Token màu + script kiểm tra tương phản** chạy được bằng node, nhúng vào `npm run contrast`; mọi chỉnh màu chạy lại script.
+- **Dữ liệu suy ra không lưu**: ẩn/tiến độ/trạng thái group tính lại mỗi lần từ danh sách phẳng → ít lỗi đồng bộ.
+- **Hysteresis khi hoán đổi bằng kéo** (chỉ đổi khi qua nửa dòng, theo hướng đi) để không nhấp nháy.
+
+## Cạm bẫy đáng thành checklist
+- Plugin desktop-only phải `cfg`-gate để build mobile; capability khớp plugin.
+- Không dùng HTML5 DnD nếu có kế hoạch mobile.
+- Giờ hẹn lưu giờ địa phương, đừng `toISOString()`.
+- Test UI có animation: chờ animation xong trước khi đo toạ độ.
+- Windows: kiểm tra phím tắt toàn cục có bị chiếm không, luôn có phương án dự phòng.
+- Đừng hứa thứ chưa chạy thật (XAML/BAML, WebView2, Android): nói rõ phạm vi đã kiểm.
+
+## Ý có thể thêm vào skill
+- Mẫu `docs/` chuẩn cho mọi dự án (README, DECISIONS, ARCHITECTURE, CHANGELOG, ROADMAP, GOTCHAS, THEME, SKILL-NOTES).
+- Script khởi tạo dự án Tauri 2 + Vite TS + vitest + contrast + docs (template).
+- Checklist phát hành Windows (NSIS, chữ ký số, WebView2 bootstrapper) và Android (keystore, `POST_NOTIFICATIONS`, báo thức chính xác).
+- Mẫu CI GitHub Actions build Windows + Android.
+- Quy ước commit/nhánh: một nhánh làm việc, người dùng tự PR/merge.

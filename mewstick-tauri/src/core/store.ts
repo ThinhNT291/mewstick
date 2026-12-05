@@ -1,0 +1,399 @@
+import { parseInput } from "./parser";
+import { addDays, fromLocalIso, startOfDay, toLocalIso, fmtDayMonth, fmtTime } from "./time";
+import { DEFAULT_SETTINGS, PersistedData, Quadrant, RowView, Settings, Task, quadrantCode } from "./types";
+
+export type StatRange = "day" | "week" | "month";
+export interface StatBucket { label: string; unfinished: number; finished: number }
+
+let idCounter = 0;
+export function newId(): string {
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return `id-${Date.now().toString(36)}-${(idCounter++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function blank(over: Partial<Task>): Task {
+  return {
+    id: newId(), content: "", isDone: false, createdAt: toLocalIso(new Date()), dueAt: null,
+    quadrant: 0, completedAt: null, isDeleted: false, deletedAt: null, isGroupHeader: false,
+    groupId: null, isCollapsed: false, order: 0, isNotified: false, ...over,
+  };
+}
+
+/**
+ * Toàn bộ trạng thái + nghiệp vụ. Không đụng DOM/Tauri để test được bằng vitest.
+ * Mọi thay đổi gọi emit() -> UI vẽ lại; lưu file do lớp ngoài đăng ký qua onChange.
+ */
+export class Store {
+  /** Danh sách chính (đã sắp xếp theo thứ tự hiển thị). */
+  tasks: Task[] = [];
+  deleted: Task[] = [];
+  settings: Settings = { ...DEFAULT_SETTINGS };
+  private listeners: Array<() => void> = [];
+  private persistListeners: Array<() => void> = [];
+
+  constructor(data?: PersistedData | null) {
+    if (data) this.load(data);
+    this.resort();
+  }
+
+  load(data: PersistedData): void {
+    this.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+    this.tasks = data.tasks.filter((t) => !t.isDeleted).sort((a, b) => a.order - b.order);
+    this.deleted = data.tasks.filter((t) => t.isDeleted)
+      .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
+    this.resort();
+  }
+
+  snapshot(): PersistedData {
+    return { version: 2, tasks: [...this.tasks, ...this.deleted], settings: this.settings };
+  }
+
+  onChange(fn: () => void): void { this.listeners.push(fn); }
+  onPersist(fn: () => void): void { this.persistListeners.push(fn); }
+  private emit(persist = true): void {
+    this.listeners.forEach((f) => f());
+    if (persist) this.persistListeners.forEach((f) => f());
+  }
+
+  /** Báo UI vẽ lại mà không lưu (vd. đang kéo thả). */
+  refresh(): void { this.emit(false); }
+
+  // ---------------- Task ----------------
+
+  /** Thêm task từ chuỗi gõ tắt. Trả về task hoặc null nếu nội dung rỗng. */
+  addFromText(raw: string, overrides?: { quadrant?: Quadrant; dueAt?: Date | null }): Task | null {
+    const p = parseInput(raw);
+    if (!p.clean) return null;
+    const quadrant = overrides?.quadrant ?? p.quadrant;
+    const dueAt = overrides?.dueAt === undefined ? p.dueAt : overrides.dueAt;
+    const t = blank({
+      content: p.clean, quadrant, dueAt: dueAt ? toLocalIso(dueAt) : null,
+      order: this.tasks.length,
+    });
+    this.tasks.push(t);
+    this.resort();
+    this.emit();
+    return t;
+  }
+
+  find(id: string): Task | undefined {
+    return this.tasks.find((t) => t.id === id) ?? this.deleted.find((t) => t.id === id);
+  }
+
+  toggleDone(task: Task): void {
+    task.isDone = !task.isDone;
+    task.completedAt = task.isDone ? toLocalIso(new Date()) : null;
+    this.resort();
+    this.emit();
+  }
+
+  /** Xoá mềm. */
+  deleteTask(task: Task): void {
+    this.softDelete(task);
+    this.resort();
+    this.emit();
+  }
+
+  private softDelete(task: Task): void {
+    task.isDeleted = true;
+    task.deletedAt = toLocalIso(new Date());
+    this.tasks = this.tasks.filter((t) => t !== task);
+    this.deleted.unshift(task);
+  }
+
+  restoreTask(task: Task): void {
+    if (!this.deleted.includes(task)) return;
+    this.deleted = this.deleted.filter((t) => t !== task);
+    task.isDeleted = false;
+    task.deletedAt = null;
+    this.tasks.push(task);
+    const h = this.headerOf(task);
+    if (h?.isCollapsed) h.isCollapsed = false; // mở group cũ để thấy task vừa khôi phục
+    this.resort();
+    this.emit();
+  }
+
+  purgeTask(task: Task): void {
+    this.deleted = this.deleted.filter((t) => t !== task);
+    this.emit();
+  }
+
+  /** Sửa từ chuỗi gõ tắt (giống lúc thêm). Với group chỉ đổi tên. */
+  editFromText(task: Task, raw: string): void {
+    if (task.isGroupHeader) {
+      const name = raw.trim();
+      if (name) task.content = name;
+    } else {
+      const p = parseInput(raw);
+      if (p.clean) {
+        task.content = p.clean;
+        task.quadrant = p.quadrant;
+        task.dueAt = p.dueAt ? toLocalIso(p.dueAt) : null;
+        task.isNotified = false;
+      }
+    }
+    this.resort();
+    this.emit();
+  }
+
+  /** Chuỗi gõ tắt tái tạo từ task (để đưa vào ô sửa). */
+  rawText(task: Task): string {
+    if (task.isGroupHeader) return task.content;
+    let s = task.content;
+    if (task.quadrant) s += ` -${quadrantCode(task.quadrant)}`;
+    if (task.dueAt) {
+      const d = fromLocalIso(task.dueAt);
+      s += ` -${fmtTime(d)} -${fmtDayMonth(d)}`;
+    }
+    return s;
+  }
+
+  setQuadrant(task: Task, q: Quadrant): void {
+    task.quadrant = q;
+    this.resort();
+    this.emit();
+  }
+
+  setDue(task: Task, due: Date | null): void {
+    task.dueAt = due ? toLocalIso(due) : null;
+    task.isNotified = false;
+    this.resort();
+    this.emit();
+  }
+
+  markNotified(task: Task): void {
+    task.isNotified = true;
+    this.emit();
+  }
+
+  /** Task đến hạn mà chưa báo. */
+  dueTasks(now: Date = new Date()): Task[] {
+    return this.tasks.filter(
+      (t) => !t.isGroupHeader && t.dueAt && !t.isDone && !t.isNotified && fromLocalIso(t.dueAt) <= now,
+    );
+  }
+
+  // ---------------- Sắp xếp ----------------
+
+  /**
+   * Thứ tự: group còn việc -> task lẻ -> group đã xong hết (rớt xuống dưới cùng).
+   * Trong mỗi vùng: chưa xong theo ưu tiên, đã xong theo thời điểm tick mới -> cũ.
+   */
+  private buildOrder(): Task[] {
+    const headers = this.tasks.filter((t) => t.isGroupHeader).sort((a, b) => a.order - b.order);
+    const ids = new Set(headers.map((h) => h.id));
+    for (const t of this.tasks) if (!t.isGroupHeader && t.groupId && !ids.has(t.groupId)) t.groupId = null;
+
+    const active: Task[] = [], finished: Task[] = [];
+    for (const h of headers) {
+      const members = sortMembers(this.tasks.filter((t) => !t.isGroupHeader && t.groupId === h.id));
+      const block = members.length > 0 && members.every((m) => m.isDone) ? finished : active;
+      block.push(h, ...members);
+    }
+    const loose = sortMembers(this.tasks.filter((t) => !t.isGroupHeader && !t.groupId));
+    return [...active, ...loose, ...finished];
+  }
+
+  private resort(): void {
+    const sorted = this.buildOrder();
+    sorted.forEach((t, i) => { if (!t.isGroupHeader) t.order = i; });
+    this.tasks = sorted;
+    // Order của group = thứ tự người dùng sắp xếp, đánh số lại liên tục.
+    this.tasks.filter((t) => t.isGroupHeader).sort((a, b) => a.order - b.order).forEach((h, i) => (h.order = i));
+  }
+
+  /** Các dòng để vẽ, kèm thông tin suy ra (ẩn/tiến độ). */
+  rows(): RowView[] {
+    return this.tasks.map((task) => {
+      if (task.isGroupHeader) {
+        const m = this.tasks.filter((t) => !t.isGroupHeader && t.groupId === task.id);
+        const done = m.filter((t) => t.isDone).length;
+        return {
+          task, hidden: false,
+          groupDone: m.length > 0 && done === m.length,
+          progress: m.length ? `${done}/${m.length}` : "",
+        };
+      }
+      const h = task.groupId ? this.headerOf(task) : null;
+      return { task, hidden: !!h?.isCollapsed, groupDone: false, progress: "" };
+    });
+  }
+
+  // ---------------- Group ----------------
+
+  headerOf(row: Task): Task | null {
+    if (row.isGroupHeader) return row;
+    if (!row.groupId) return null;
+    return this.tasks.find((t) => t.isGroupHeader && t.id === row.groupId) ?? null;
+  }
+
+  groups(): Task[] { return this.tasks.filter((t) => t.isGroupHeader); }
+  members(h: Task): Task[] { return this.tasks.filter((t) => !t.isGroupHeader && t.groupId === h.id); }
+
+  /** Tạo group mới ở đầu danh sách chứa task này. Trả về header để UI cho sửa tên. */
+  createGroup(task: Task, name = "New group"): Task | null {
+    if (task.isGroupHeader) return null;
+    const h = blank({ content: name, isGroupHeader: true, order: -1 });
+    this.tasks.push(h);
+    task.groupId = h.id;
+    this.resort();
+    this.emit();
+    return h;
+  }
+
+  moveToGroup(task: Task, header: Task | null): void {
+    if (task.isGroupHeader) return;
+    task.groupId = header ? header.id : null;
+    if (header?.isCollapsed) header.isCollapsed = false;
+    this.resort();
+    this.emit();
+  }
+
+  /** Gỡ group, giữ các task bên trong. */
+  ungroup(header: Task): void {
+    if (!header.isGroupHeader) return;
+    this.members(header).forEach((m) => (m.groupId = null));
+    this.tasks = this.tasks.filter((t) => t !== header);
+    this.resort();
+    this.emit();
+  }
+
+  /** Xoá group: các task bên trong sang danh sách đã xoá. */
+  deleteGroup(header: Task): void {
+    if (!header.isGroupHeader) return;
+    for (const m of this.members(header)) {
+      m.groupId = null;
+      this.softDelete(m);
+    }
+    this.tasks = this.tasks.filter((t) => t !== header);
+    this.resort();
+    this.emit();
+  }
+
+  toggleCollapse(header: Task): void {
+    if (!header.isGroupHeader) return;
+    header.isCollapsed = !header.isCollapsed;
+    this.emit();
+  }
+
+  setAllCollapsed(collapsed: boolean): void {
+    this.groups().forEach((h) => (h.isCollapsed = collapsed));
+    this.emit();
+  }
+
+  /** Thả task lên một dòng: vào group của dòng đó; thả lên task lẻ thì ra khỏi group. */
+  dropTaskOn(dragged: Task, target: Task): boolean {
+    if (dragged.isGroupHeader || dragged === target) return false;
+    const newGroup = target.isGroupHeader ? target.id : target.groupId;
+    if (dragged.groupId === newGroup) return false;
+    dragged.groupId = newGroup;
+    if (target.isGroupHeader && target.isCollapsed) target.isCollapsed = false;
+    this.resort();
+    this.emit();
+    return true;
+  }
+
+  /**
+   * Kéo group `group` qua tiêu đề `target`: hoán đổi khi con trỏ qua nửa dòng
+   * (xuống: nửa dưới; lên: nửa trên) để không nhấp nháy. Group đã xong không đổi chỗ với group còn việc.
+   */
+  dragGroupOver(group: Task, target: Task, pointerInLowerHalf: boolean): boolean {
+    if (!group.isGroupHeader || !target.isGroupHeader || group === target) return false;
+    const done = (h: Task) => this.rows().find((r) => r.task === h)!.groupDone;
+    if (done(group) !== done(target)) return false;
+
+    const zone = this.groups().filter((h) => done(h) === done(group)).sort((a, b) => a.order - b.order);
+    const from = zone.indexOf(group), to = zone.indexOf(target);
+    if (from < 0 || to < 0) return false;
+    if ((from < to) !== pointerInLowerHalf) return false;
+
+    const slots = zone.map((h) => h.order);
+    zone.splice(from, 1);
+    zone.splice(to, 0, group);
+    zone.forEach((h, i) => (h.order = slots[i]));
+    this.resort();
+    this.emit(false);
+    return true;
+  }
+
+  commitDrag(): void {
+    this.resort();
+    this.emit();
+  }
+
+  // ---------------- Cài đặt ----------------
+
+  updateSettings(patch: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...patch };
+    this.emit();
+  }
+
+  // ---------------- Thống kê ----------------
+
+  stats(range: StatRange, now: Date = new Date()): StatBucket[] {
+    const today = startOfDay(now);
+    const buckets: Array<{ label: string; start: Date; end: Date }> = [];
+    if (range === "week") {
+      const offset = today.getDay() === 0 ? 6 : today.getDay() - 1;
+      const thisMonday = addDays(today, -offset);
+      for (let i = 7; i >= 0; i--) {
+        const s = addDays(thisMonday, -7 * i);
+        buckets.push({ label: fmtDayMonth(s), start: s, end: addDays(s, 7) });
+      }
+    } else if (range === "month") {
+      for (let i = 5; i >= 0; i--) {
+        const s = new Date(today.getFullYear(), today.getMonth() - i, 1);
+        const e = new Date(today.getFullYear(), today.getMonth() - i + 1, 1);
+        buckets.push({ label: `${String(s.getMonth() + 1).padStart(2, "0")}/${s.getFullYear()}`, start: s, end: e });
+      }
+    } else {
+      for (let i = 6; i >= 0; i--) {
+        const s = addDays(today, -i);
+        buckets.push({ label: fmtDayMonth(s), start: s, end: addDays(s, 1) });
+      }
+    }
+    const items = this.tasks.filter((t) => !t.isGroupHeader);
+    return buckets.map((b) => {
+      const inRange = items.filter((t) => {
+        const c = fromLocalIso(t.createdAt);
+        return c >= b.start && c < b.end;
+      });
+      return { label: b.label, unfinished: inRange.filter((t) => !t.isDone).length, finished: inRange.filter((t) => t.isDone).length };
+    });
+  }
+}
+
+function sortMembers(items: Task[]): Task[] {
+  const rank = (t: Task) => (t.quadrant === 0 ? Infinity : t.quadrant);
+  return [...items].sort((a, b) => {
+    if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
+    if (!a.isDone) return rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1;
+    return (b.completedAt ?? "").localeCompare(a.completedAt ?? "");
+  });
+}
+
+/**
+ * Đọc dữ liệu từ file tasks.json của bản WPF (khoá PascalCase, Quadrant dạng số).
+ * Lưu ý: Quadrant của WPF: 1=gq, 2=kq, 3=gk, 4=kk — trùng với bản này.
+ */
+export function importLegacy(json: string): Task[] {
+  const arr = JSON.parse(json) as Array<Record<string, unknown>>;
+  const iso = (v: unknown) => (typeof v === "string" && v ? toLocalIso(fromLocalIso(v)) : null);
+  return arr.map((o, i) => blank({
+    id: String(o.Id ?? newId()),
+    content: String(o.Content ?? ""),
+    isDone: !!o.IsDone,
+    createdAt: iso(o.CreatedAt) ?? toLocalIso(new Date()),
+    dueAt: iso(o.DueAt),
+    quadrant: ([0, 1, 2, 3, 4].includes(Number(o.Quadrant)) ? Number(o.Quadrant) : 0) as Quadrant,
+    completedAt: iso(o.CompletedAt),
+    isDeleted: !!o.IsDeleted,
+    deletedAt: iso(o.DeletedAt),
+    isGroupHeader: !!o.IsGroupHeader,
+    groupId: o.GroupId ? String(o.GroupId) : null,
+    isCollapsed: !!o.IsCollapsed,
+    order: Number(o.Order ?? i),
+    isNotified: !!o.IsNotified,
+  }));
+}

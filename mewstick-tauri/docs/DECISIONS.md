@@ -1,0 +1,23 @@
+# Các quyết định đã chốt
+
+| # | Quyết định | Lý do | Ngày |
+|---|---|---|---|
+| D1 | Viết lại bằng **Tauri 2** (lõi Rust, UI web). Giữ bản WPF (thư mục `Mewstick/`) cho tới khi bản này thay thế được. | WPF/.NET Framework không ra được APK; Tauri 2 hỗ trợ Android. Người dùng chấp nhận WebView2 (~150MB RAM, giống Dlendar). | 2026-12-05 |
+| D2 | Ưu tiên **Windows trước**, Android sau. Người dùng tự test APK. | Cần bản Windows ổn định trước. | 2026-12-05 |
+| D3 | UI = **TypeScript thuần + Vite**, không dùng framework (React/Vue…). | App nhỏ; ít phụ thuộc, bundle ~36KB, dễ port sang Android. Logic tách khỏi DOM nên đổi framework về sau không đau. | 2026-12-05 |
+| D4 | **Logic nghiệp vụ nằm trong `src/core`** (thuần TS, không đụng DOM/Tauri) và có test. | Test được bằng vitest trong CI/container Linux; port 1:1 từ `MainViewModel.cs`. | 2026-12-05 |
+| D5 | Rust chỉ làm phần **hệ thống**: lưu file, tray, phím tắt, autostart, đóng = ẩn. | Giữ Rust mỏng cho dễ bảo trì; mọi nghiệp vụ ở TS. | 2026-12-05 |
+| D6 | Điều hướng responsive: **sidebar ≥ 560px, bottom bar < 560px** (CSS media query). | Yêu cầu người dùng; dùng chung cho Windows và Android. | 2026-12-05 |
+| D7 | Màu chủ đạo **xanh navy** (kiểu Microsoft To Do), chữ/menu không chói, không chìm. Có script kiểm tra tương phản (WCAG AA). | Yêu cầu người dùng. | 2026-12-05 |
+| D8 | Kéo thả bằng **Pointer Events**, không dùng HTML5 drag & drop. Cảm ứng: nhấn giữ 300ms. | HTML5 DnD không chạy trên Android WebView. | 2026-12-05 |
+| D9 | Lưu dữ liệu: file JSON `tasks.json` trong app data dir, ghi qua file tạm + đổi tên. Có debounce 250ms. Ngoài Tauri (dev trên trình duyệt) dùng localStorage. | Đơn giản, không hỏng file khi mất điện; cùng định dạng trên mọi nền tảng. | 2026-12-05 |
+| D10 | Định dạng JSON mới (camelCase, `version: 2`) + có nút **nhập từ tasks.json của bản WPF**. | Không mất dữ liệu cũ khi chuyển. | 2026-12-05 |
+| D11 | Phím tắt toàn cục (Ctrl+Alt+N / Ctrl+Alt+M / Win+Ctrl+G, dự phòng Ctrl+Alt+G) chỉ trên desktop. | Android không có khái niệm này. | 2026-12-05 |
+| D12 | Git: nhánh riêng `claude/mewstick-tauri`, người dùng tự merge. (Bản WPF vẫn dùng nhánh `claude/mewstick-fix-build`.) | Yêu cầu người dùng. | 2026-12-05 |
+
+## Giữ nguyên hành vi từ bản WPF
+- Gõ tắt `-gq -kq -gk -kk`, `-hh:mm`, `-dd/mm`; Enter lần đầu không mã → hỏi mức ưu tiên; Enter lần hai → thêm không mã.
+- Group: tạo từ menu, kéo task vào, kéo cả group đổi chỗ (có hysteresis nửa dòng), thu gọn/mở rộng, đổi tên, gỡ group, xoá group (task sang "Đã xóa"), thu/mở tất cả.
+- Group xong hết tự rớt xuống cuối; task xong vẫn nằm trong group, xếp dưới cùng, tick gần nhất ở trên.
+- Xoá mềm + khôi phục (khôi phục vào lại group cũ nếu còn, tự mở group nếu đang thu gọn).
+- Màu ưu tiên: thanh bên trái + nền nhạt cùng tông. Đường kẻ 1px giữa các dòng.

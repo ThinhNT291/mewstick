@@ -1,0 +1,10 @@
+# Changelog
+
+## 2.0.0-alpha.1 — 2026-12-05 (chưa chạy thử trên Windows)
+Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
+- Core: parser gõ tắt, Store (task, group, xoá mềm/khôi phục, sắp xếp, thống kê, nhập dữ liệu WPF) + 18 test.
+- UI: sidebar/bottom bar responsive; 4 trang (Công việc, Thống kê, Đã xóa, Cài đặt); composer với hộp chọn ưu tiên; menu chuột phải / nút ⋯; sửa tại chỗ (double-click); dialog nhắc hẹn & ưu tiên.
+- Kéo thả bằng pointer events: task vào/ra group, kéo cả group, hoạt ảnh FLIP.
+- Giao diện navy sáng/tối + script tương phản (tất cả cặp đạt WCAG AA).
+- Rust: lưu file nguyên tử, tray, đóng=ẩn, single-instance, nhớ cửa sổ, phím tắt toàn cục, autostart, thông báo.
+- Kiểm tra đã làm: `vitest` (18 pass), `tsc --noEmit`, `vite build`, `cargo check` (Linux), kịch bản Playwright trên Chromium (thêm task, tạo group, kéo task vào group, kéo group đổi chỗ, tick, thu gọn, dark, bottom bar, lưu/tải lại — không lỗi console).

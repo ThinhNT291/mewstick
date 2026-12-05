@@ -1,0 +1,41 @@
+import "./style.css";
+import { Store } from "./core/store";
+import * as platform from "./platform";
+import { App } from "./ui/app";
+
+async function boot(): Promise<void> {
+  const data = await platform.loadData();
+  const store = new Store(data);
+  if (!data) store.settings.dark = matchMedia("(prefers-color-scheme: dark)").matches; // lần đầu: theo hệ thống
+
+  const app = new App(document.getElementById("app")!, store);
+
+  // Lưu có debounce để thao tác kéo thả/tick liên tục không ghi đĩa dồn dập.
+  let timer = 0;
+  const flush = () => { clearTimeout(timer); void platform.saveData(store.snapshot()); };
+  store.onPersist(() => { clearTimeout(timer); timer = window.setTimeout(flush, 250); });
+  addEventListener("beforeunload", flush);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+
+  if (store.settings.pinned) void platform.setAlwaysOnTop(true);
+
+  // Nhắc hẹn: kiểm tra mỗi 30 giây.
+  const check = () => {
+    for (const t of store.dueTasks()) {
+      void platform.notify("Mewstick — đến giờ rồi", t.content);
+      store.markNotified(t);
+    }
+  };
+  setInterval(check, 30_000);
+  check();
+
+  void platform.registerShortcuts({
+    quickAdd: async () => { await platform.showWindow(); app.focusComposer(); },
+    toggleWindow: () => void platform.toggleWindow(),
+    togglePin: () => void app.setPinned(!store.settings.pinned),
+  }).then((r) => { if (r) app.setPinHotkey(r.pin); });
+
+  void platform.onTrayEvent((name) => { if (name === "quick-add") app.focusComposer(); });
+}
+
+void boot();
