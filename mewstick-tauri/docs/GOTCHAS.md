@@ -33,3 +33,7 @@
 - Chỉ **một** cửa sổ được ghi `tasks.json`; cửa sổ phụ gửi sự kiện (`emit`) cho cửa sổ chính. Hai webview cùng ghi file sẽ đè dữ liệu nhau.
 - Cửa sổ phụ tạo từ Rust (`WebviewWindowBuilder`) phải có tên trong `capabilities.windows`. Loại cửa sổ phụ khỏi `window-state` (`with_denylist`) và đừng chặn đóng nó (chỉ `prevent_close` cho cửa sổ `main`).
 - Popup tự ẩn khi mất focus: lắng nghe `onFocusChanged`.
+
+## Ảnh / icon
+- Ảnh AI/web "trong suốt" thường **nướng sẵn nền caro** (không có kênh alpha) → phải tách: flood-fill nền từ góc qua điểm ảnh không phải màu chủ đạo, tính alpha mép theo độ bão hoà (khử caro xám/trắng), phần bên trong vòng tròn tô trắng. Script mẫu: xem SKILL-NOTES.
+- Win+F là Feedback Hub, Win+Ctrl+F (tìm PC trong domain) – tránh; dùng tổ hợp Ctrl+Alt+<phím> cho phím tắt toàn cục.

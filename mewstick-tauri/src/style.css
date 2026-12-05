@@ -33,6 +33,7 @@ svg.ic { width: 20px; height: 20px; flex: none; }
 /* ===== Khung: sidebar khi rộng, bottom bar khi hẹp ===== */
 .shell { display: grid; grid-template-columns: 168px 1fr; height: 100%; }
 .sidebar { background: var(--nav-bg); padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--border); }
+.brand img { width: 22px; height: 22px; vertical-align: -5px; margin-right: 8px; }
 .brand { font-weight: 800; font-size: 14px; color: var(--accent); padding: 6px 10px 12px; letter-spacing: .3px; }
 .navbtn { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; color: var(--muted); font-weight: 600; text-align: left; position: relative; }
 .navbtn:hover { background: var(--nav-hover); color: var(--text); }
@@ -83,6 +84,12 @@ svg.ic { width: 20px; height: 20px; flex: none; }
 .pick button:hover { background: color-mix(in srgb, var(--c) 28%, var(--surface)); }
 .timefields { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .timefields input, .dlg input[type=date], .dlg input[type=time] { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; color: var(--text); user-select: text; }
+
+.searchbar { border-bottom: 1px solid var(--border); background: var(--surface); }
+.searchbar[hidden] { display: none; }
+.searchbar .field { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 4px 4px 4px 14px; color: var(--muted); border-left: 4px solid var(--accent); }
+.searchbar input { flex: 1; border: 0; outline: 0; background: none; color: var(--text); user-select: text; -webkit-user-select: text; min-width: 0; padding: 6px 0; }
+mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 
 /* ===== Danh sách ===== */
 .list { position: relative; }
@@ -136,7 +143,8 @@ svg.ic { width: 20px; height: 20px; flex: none; }
 .btn:hover { filter: brightness(.96); }
 .btn.primary { background: var(--accent); color: var(--on-accent); }
 .btn.danger { color: var(--danger); }
-.toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); background: var(--group-bg); color: var(--on-group); padding: 9px 16px; border-radius: 20px; z-index: 90; box-shadow: var(--shadow); max-width: 90vw; }
+.toast button { margin-left: 14px; font-weight: 800; text-decoration: underline; color: inherit; }
+.toast { display: flex; align-items: center; position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); background: var(--group-bg); color: var(--on-group); padding: 9px 16px; border-radius: 20px; z-index: 90; box-shadow: var(--shadow); max-width: 90vw; }
 
 /* ===== Thống kê ===== */
 .seg { display: inline-flex; background: var(--surface2); border-radius: 8px; padding: 2px; }

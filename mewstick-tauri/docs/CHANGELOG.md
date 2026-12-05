@@ -27,3 +27,11 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Icon đổi sang Heroicons (outline).
 - Màu dòng: cùng dải navy, sáng hơn nền; ô nhập cùng kiểu dòng task.
 - Bảng hướng dẫn gõ tắt cập nhật.
+
+## 2.0.0-alpha.6
+- Icon mới (tách nền ảnh huy hiệu), áp dụng cho app, tray, installer NSIS (sidebar/header), logo ở sidebar.
+- Tìm kiếm: Ctrl+F, `/`, Ctrl+Alt+F (toàn cục), nút kính lúp, vuốt xuống trên cảm ứng; làm nổi phần khớp; không phân biệt dấu.
+- Hoàn tác (Ctrl+Z / nút "Hoàn tác" sau khi xoá) cho mọi thao tác thay đổi dữ liệu.
+- Xuất/nhập sao lưu JSON.
+- Phím tắt trong app: Ctrl+F, Ctrl+N, Ctrl+Z, /, Esc.
+- Parser: `-hôm nay`, `-mai`, `-ngày mai`, `-ngày mốt/kia`. 34 test.

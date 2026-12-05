@@ -40,3 +40,10 @@
 - Mã sai (giờ 25, ngày 31/02) **giữ nguyên chữ** thay vì đoán; kiểm ngày bằng cách dựng `Date` rồi so lại từng thành phần.
 - Quy ước "thứ" = lần tới (không tính hôm nay) — ghi rõ trong hướng dẫn trên UI.
 - Test bảng giá trị với `now` cố định (không phụ thuộc ngày chạy test).
+
+## Bổ sung (xử lý ảnh icon, tìm kiếm, hoàn tác)
+- **Tách nền caro nướng sẵn:** (1) tính "độ bão hoà" = max−min kênh màu; nền caro xám/trắng ≈ 0, màu thương hiệu cao; (2) alpha mép = sat / sat_đầy; (3) flood-fill nền từ 4 góc qua điểm ảnh sat thấp; phần không với tới = bên trong hình; (4) bên trong: tô trắng + giữ màu có sat cao; (5) cắt sát bbox + lề 3% rồi `tauri icon`. Python: Pillow + numpy + scipy.
+- **Tìm kiếm:** bỏ dấu bằng `normalize("NFD")` + xoá `\u0300-\u036f` + `đ→d`; mọi từ phải khớp; làm nổi bằng `<mark>` chỉ khi độ dài chuỗi gốc/folded bằng nhau; tắt kéo thả khi lọc.
+- **Hoàn tác:** snapshot JSON trước mỗi mutation (giới hạn 50) là đủ cho app nhỏ; nhớ `pushUndo` ở thao tác kéo thả (gọi lúc bắt đầu kéo).
+- **Tính năng ẩn trên mobile (vuốt xuống) luôn kèm nút nhìn thấy được.**
+- **Chọn phím tắt:** tra danh sách phím tắt Windows trước (Win+F=Feedback Hub…); phím toàn cục dùng Ctrl+Alt+X.

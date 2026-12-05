@@ -42,6 +42,9 @@ const DATE_WORDS = new RegExp(
   `${S}${NGAY}\\s+(\\d{1,2})(?:\\s*(?:${THANG}|/)\\s*(\\d{1,2})(?:\\s*(?:${NAM}|/)\\s*(\\d{2}|\\d{4}))?)?${E}`, "iu");
 // -dd/mm | -dd/mm/yy | -dd/mm/yyyy
 const DATE_SLASH = new RegExp(`${S}(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|\\d{4}))?${E}`, "u");
+// -hôm nay | -nay | -mai | -ngày mai | -mốt | -ngày mốt | -ngày kia
+const REL_DAY = new RegExp(`${S}(?:${NGAY}\\s+)?(hôm\\s+nay|hom\\s+nay|nay|mai|mốt|mot|kia)${E}`, "iu");
+const REL_OFFSET: Record<string, number> = { nay: 0, mai: 1, mốt: 2, mot: 2, kia: 2 };
 const WEEKDAY = new RegExp(`${S}(?:(?:thứ|thu)\\s*(hai|ba|tư|tu|năm|nam|sáu|sau|bảy|bay|[2-7])|(chủ\\s*nhật|chu\\s*nhat|cn))${E}`, "iu");
 
 /** Số thứ tự JS getDay() (0 = Chủ nhật) từ tên thứ. */
@@ -72,6 +75,7 @@ function fullYear(s: string | undefined, fallback: number): number | null {
  *   -14:30 | -8 giờ 5 phút | -8 giờ | -8h30   giờ (24h); ngày mặc định hôm nay
  *   -25/12 | -25/12/27 | -25/12/2027           ngày; giờ mặc định 06:00
  *   -ngày 25 tháng 12 năm 2027 | -ngày 25/12/27 | -ngày 25   (thiếu tháng/năm thì lấy hiện tại)
+ *   -hôm nay | -mai | -ngày mai | -ngày mốt (= ngày kia)
  *   -thứ hai … -thứ bảy | -thứ 2 … -thứ 7 | -chủ nhật | -cn   lần tới của thứ đó (không tính hôm nay)
  * Mã không hợp lệ (giờ 25:00, ngày 31/02…) được giữ nguyên trong nội dung.
  */
@@ -112,6 +116,14 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedInput {
     }
   }
 
+  // Hôm nay / ngày mai / ngày mốt (chỉ khi không có ngày cụ thể).
+  let relDays: number | null = null;
+  const rd = REL_DAY.exec(text);
+  if (rd) {
+    relDays = REL_OFFSET[rd[1].toLowerCase().replace(/^(hôm|hom)\s+/, "")];
+    text = cut(text, rd);
+  }
+
   // Thứ trong tuần (chỉ khi không có ngày cụ thể).
   const wd = WEEKDAY.exec(text);
   if (wd) {
@@ -120,9 +132,10 @@ export function parseInput(raw: string, now: Date = new Date()): ParsedInput {
   }
 
   let dueAt: Date | null = null;
-  if (time || date || weekday !== null) {
+  if (time || date || weekday !== null || relDays !== null) {
     let day: Date;
     if (date) day = date;
+    else if (relDays !== null) day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + relDays);
     else if (weekday !== null) {
       const ahead = ((weekday - now.getDay() + 7) % 7) || 7; // lần tới, không tính hôm nay
       day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead);

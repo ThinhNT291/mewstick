@@ -40,6 +40,7 @@ async function boot(): Promise<void> {
     quickAdd: () => void platform.openQuick(),
     toggleWindow: () => void platform.toggleWindow(),
     togglePin: () => void app.setPinned(!store.settings.pinned),
+    search: async () => { await platform.showWindow(); app.openSearch(); },
   }).then((r) => { if (r) app.setPinHotkey(r.pin); });
 
   void platform.onQuickTask((text) => store.addFromText(text));

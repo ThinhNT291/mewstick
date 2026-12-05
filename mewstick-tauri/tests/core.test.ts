@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Store, importLegacy } from "../src/core/store";
 import { parseInput } from "../src/core/parser";
+import { filterRows, fold } from "../src/core/search";
 
 const names = (s: Store) => s.tasks.map((t) => t.content);
 
@@ -234,5 +235,74 @@ describe("thống kê", () => {
     expect(last.unfinished).toBe(1);
     expect(s.stats("week")).toHaveLength(8);
     expect(s.stats("month")).toHaveLength(6);
+  });
+});
+
+describe("parser: hôm nay / ngày mai", () => {
+  const now = new Date(2026, 11, 31, 10, 0); // qua năm
+  const p = (t: string) => parseInput(t, now);
+  it("hôm nay, mai, mốt", () => {
+    expect(p("a -hôm nay").dueAt).toEqual(new Date(2026, 11, 31, 6, 0));
+    expect(p("a -ngày mai").dueAt).toEqual(new Date(2027, 0, 1, 6, 0));
+    expect(p("a -mai -9 giờ").dueAt).toEqual(new Date(2027, 0, 1, 9, 0));
+    expect(p("a -ngày mốt").dueAt).toEqual(new Date(2027, 0, 2, 6, 0));
+    expect(p("a -ngày kia").dueAt).toEqual(new Date(2027, 0, 2, 6, 0));
+    expect(p("a -NGÀY MAI").clean).toBe("a");
+    expect(p("a -ngay mai").dueAt).toEqual(new Date(2027, 0, 1, 6, 0));
+  });
+  it("không có dấu - thì không nhận; ngày cụ thể thắng", () => {
+    expect(p("việc ngày mai").dueAt).toBeNull();
+    expect(p("a -mai -ngày 20").dueAt).toEqual(new Date(2026, 11, 20, 6, 0));
+  });
+});
+
+describe("tìm kiếm", () => {
+  const build = () => {
+    const s = new Store();
+    const a = s.addFromText("Viết báo cáo tuần")!; s.addFromText("Mua đồ ăn"); const c = s.addFromText("Gọi điện khách hàng")!;
+    const g = s.createGroup(a, "Dự án Alpha")!; s.moveToGroup(c, g); s.toggleCollapse(g);
+    return { s, g };
+  };
+  it("không phân biệt hoa thường/dấu, mọi từ phải khớp", () => {
+    expect(fold("Đồ Ăn Tôi")).toBe("do an toi");
+    const { s } = build();
+    expect(filterRows(s.rows(), "mua DO an").map((r) => r.task.content)).toEqual(["Mua đồ ăn"]);
+    expect(filterRows(s.rows(), "bao cao").map((r) => r.task.content)).toEqual(["Dự án Alpha", "Viết báo cáo tuần"]);
+    expect(filterRows(s.rows(), "xyz")).toEqual([]);
+  });
+  it("khớp tên group thì hiện cả task trong group, kể cả khi thu gọn", () => {
+    const { s } = build();
+    expect(filterRows(s.rows(), "alpha").map((r) => r.task.content).sort()).toEqual(["Dự án Alpha", "Gọi điện khách hàng", "Viết báo cáo tuần"].sort());
+    expect(filterRows(s.rows(), "alpha").every((r) => !r.hidden)).toBe(true);
+  });
+  it("từ khoá rỗng trả nguyên danh sách", () => {
+    const { s } = build();
+    expect(filterRows(s.rows(), "  ")).toHaveLength(s.rows().length);
+  });
+});
+
+describe("hoàn tác", () => {
+  it("undo xoá task, xoá group, thêm task", () => {
+    const s = new Store();
+    const a = s.addFromText("a")!;
+    s.deleteTask(a);
+    expect(s.tasks).toHaveLength(0);
+    expect(s.undo()).toBe(true);
+    expect(s.tasks.map((t) => t.content)).toEqual(["a"]);
+    expect(s.deleted).toHaveLength(0);
+    const g = s.createGroup(s.tasks[0])!;
+    s.deleteGroup(g);
+    expect(s.tasks).toHaveLength(0);
+    s.undo();
+    expect(s.groups()).toHaveLength(1);
+    expect(s.tasks.find((t) => t.content === "a")!.groupId).toBe(g.id);
+    s.undo(); s.undo();
+    expect(s.tasks).toHaveLength(0); // đã quay về trước khi thêm
+    expect(s.undo()).toBe(false);
+  });
+  it("thêm task rỗng không tạo bước hoàn tác", () => {
+    const s = new Store();
+    s.addFromText("   ");
+    expect(s.canUndo).toBe(false);
   });
 });

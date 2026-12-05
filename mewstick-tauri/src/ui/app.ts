@@ -1,4 +1,6 @@
 import { Store, StatRange, importLegacy } from "../core/store";
+import { filterRows, fold } from "../core/search";
+import logoUrl from "../assets/logo.png";
 import { fromLocalIso, fmtDue, toLocalIso } from "../core/time";
 import { QUADRANT_LABEL, Quadrant, RowView, Task, quadrantCode } from "../core/types";
 import * as platform from "../platform";
@@ -23,6 +25,8 @@ export class App {
   private editingId: string | null = null;
   private pendingText: string | null = null; // đang chờ chọn mức ưu tiên cho ô nhập
   private showHelp = false;
+  private query = "";
+  private searchOpen = false;
   private pinHotkey = "Win+Ctrl+G";
   private drag!: DragController;
   private listEl!: HTMLElement;
@@ -41,16 +45,18 @@ export class App {
     const nav = PAGES.map((p, i) => `<button class="navbtn" data-page="${i}" aria-label="${p.title}">${icon(p.icon)}<span>${p.title}</span></button>`).join("");
     this.root.innerHTML = `
       <div class="shell">
-        <aside class="sidebar"><div class="brand">Mewstick</div>${nav}</aside>
+        <aside class="sidebar"><div class="brand"><img src="${logoUrl}" alt="" />Mewstick</div>${nav}</aside>
         <div class="main">
           <header class="titlebar" data-tauri-drag-region>
             <span class="title" data-tauri-drag-region>Mewstick</span>
+            <button class="iconbtn" id="search" title="Tìm kiếm (Ctrl+F)">${icon("search")}</button>
             <button class="iconbtn" id="theme" title="Chuyển giao diện sáng / tối"></button>
             <button class="iconbtn desktop-only" id="pin" title="Ghim luôn trên cùng">${icon("pin")}</button>
             <button class="iconbtn desktop-only" id="hide" title="Ẩn xuống khay hệ thống">${icon("close")}</button>
           </header>
           <section class="page" data-p="0">
             <div class="composer" id="composer"></div>
+            <div class="searchbar" id="searchbar" hidden></div>
             <div class="scroll" id="scroll"><div class="list" id="list"></div></div>
           </section>
           <section class="page" data-p="1"><div class="scroll" id="stats"></div></section>
@@ -65,7 +71,8 @@ export class App {
       const t = e.target as HTMLElement;
       const nb = t.closest<HTMLElement>(".navbtn");
       if (nb) { this.page = +nb.dataset.page!; this.render(); return; }
-      if (t.closest("#theme")) this.store.updateSettings({ dark: !this.store.settings.dark });
+      if (t.closest("#search")) this.searchOpen ? this.closeSearch() : this.openSearch();
+      else if (t.closest("#theme")) this.store.updateSettings({ dark: !this.store.settings.dark });
       else if (t.closest("#pin")) this.setPinned(!this.store.settings.pinned);
       else if (t.closest("#hide")) void platform.hideWindow();
     });
@@ -83,7 +90,8 @@ export class App {
       e.preventDefault();
       this.openRowMenu(this.store.find(row.dataset.id!)!, e.clientX, e.clientY);
     });
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") this.closeLayer(); });
+    window.addEventListener("keydown", (e) => this.onKey(e));
+    this.setupPullToSearch($("#scroll"));
   }
 
   render(): void {
@@ -91,6 +99,8 @@ export class App {
     document.documentElement.dataset.theme = s.dark ? "dark" : "light";
     $("#theme").innerHTML = icon(s.dark ? "sun" : "moon");
     $("#pin").classList.toggle("on", s.pinned);
+    $("#search").classList.toggle("on", this.searchOpen);
+    $("#search").style.visibility = this.page === 0 ? "visible" : "hidden";
     this.root.querySelectorAll<HTMLElement>(".navbtn").forEach((b) => b.classList.toggle("sel", +b.dataset.page! === this.page));
     this.root.querySelectorAll<HTMLElement>(".page").forEach((p) => p.classList.toggle("active", +p.dataset.p! === this.page));
     ($(".title") as HTMLElement).textContent = PAGES[this.page].title;
@@ -175,11 +185,15 @@ export class App {
     list.querySelectorAll<HTMLElement>("[data-id]").forEach((el) => old.set(el.dataset.id!, el.getBoundingClientRect().top));
 
     const dragged = this.drag?.active ?? null;
-    const rows = this.store.rows().filter((r) => !r.hidden && !(dragged?.isGroup && r.task.groupId === dragged.id));
+    const all = this.store.rows();
+    const q = this.searchOpen ? this.query.trim() : "";
+    this.drag.disabled = !!q; // đang tìm kiếm thì tắt kéo thả
+    const rows = (q ? filterRows(all, q) : all).filter((r) => !r.hidden && !(dragged?.isGroup && r.task.groupId === dragged.id));
     const frag = document.createDocumentFragment();
     rows.forEach((r, i) => frag.appendChild(this.rowEl(r, dragged?.id === r.task.id, i)));
     list.replaceChildren(frag);
-    if (!rows.length) list.innerHTML = `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
+    if (!rows.length) list.innerHTML = q ? `<div class="empty">Không tìm thấy “${esc(q)}”.</div>` : `<div class="empty">Chưa có việc nào. Gõ ở ô phía trên để thêm.</div>`;
+    const cnt = document.getElementById("searchcount"); if (cnt) cnt.textContent = q ? `${rows.filter((r) => !r.task.isGroupHeader).length} kết quả` : "";
 
     // FLIP: dòng nào đổi chỗ thì trượt từ vị trí cũ về vị trí mới.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -200,7 +214,7 @@ export class App {
     const editing = this.editingId === t.id;
     const content = editing
       ? `<input class="edit" value="${esc(this.store.rawText(t))}" />`
-      : `<span class="content">${esc(t.content)}</span>`;
+      : `<span class="content">${this.hl(t.content)}</span>`;
     if (t.isGroupHeader) {
       el.className = `row group${t.isCollapsed ? " collapsed" : ""}${r.groupDone ? " gdone" : ""}${isDragging ? " dragging" : ""}`;
       el.title = "Bấm để thu gọn/mở rộng · kéo task vào đây · kéo tiêu đề để di chuyển cả group";
@@ -279,7 +293,7 @@ export class App {
           this.item(m, "Mở rộng tất cả group", () => s.setAllCollapsed(false));
         }
         this.sep(m);
-        this.item(m, "Xóa group (và các task bên trong)", () => this.confirm(`Xóa group "${t.content}" và các task bên trong?`, () => s.deleteGroup(t)), "danger");
+        this.item(m, "Xóa group (và các task bên trong)", () => this.confirm(`Xóa group "${t.content}" và các task bên trong?`, () => { s.deleteGroup(t); this.toast("Đã xóa group", () => s.undo()); }), "danger");
         return;
       }
       this.item(m, "Sửa", () => this.beginEdit(t.id));
@@ -291,7 +305,7 @@ export class App {
       if (others.length) this.item(m, t.groupId ? "Move to group…" : "Add to group…", () => this.openGroupPicker(t, x, y));
       if (t.groupId) this.item(m, "Remove from group", () => s.moveToGroup(t, null));
       this.sep(m);
-      this.item(m, "Xóa", () => s.deleteTask(t), "danger");
+      this.item(m, "Xóa", () => { s.deleteTask(t); this.toast("Đã xóa task", () => s.undo()); }, "danger");
     });
   }
 
@@ -340,11 +354,94 @@ export class App {
     });
   }
 
-  toast(msg: string): void {
+  /** Thông báo nổi; có `undo` thì kèm nút "Hoàn tác" (hiện 6 giây). */
+  toast(msg: string, undo?: () => void): void {
+    document.querySelectorAll(".toast").forEach((n) => n.remove());
     const el = document.createElement("div");
-    el.className = "toast"; el.textContent = msg;
+    el.className = "toast";
+    el.append(msg);
+    if (undo) {
+      const b = document.createElement("button");
+      b.textContent = "Hoàn tác";
+      b.addEventListener("click", () => { undo(); el.remove(); });
+      el.append(b);
+    }
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    setTimeout(() => el.remove(), undo ? 6000 : 3200);
+  }
+
+  // ============ Tìm kiếm ============
+  /** Hiện thanh tìm kiếm, trỏ vào ô nhập (Ctrl+F, Ctrl+Alt+F, nút kính lúp, hoặc vuốt xuống ở đầu danh sách). */
+  openSearch(): void {
+    this.page = 0;
+    this.searchOpen = true;
+    this.renderSearchbar();
+    this.render();
+    const input = $("#searchinput") as HTMLInputElement;
+    input.focus(); input.select();
+  }
+
+  private closeSearch(): void {
+    this.searchOpen = false;
+    this.query = "";
+    this.renderSearchbar();
+    this.render();
+  }
+
+  private renderSearchbar(): void {
+    const bar = $("#searchbar");
+    bar.hidden = !this.searchOpen;
+    if (!this.searchOpen) { bar.innerHTML = ""; return; }
+    if (bar.querySelector("input")) return;
+    bar.innerHTML = `<div class="field">${icon("search")}
+      <input id="searchinput" placeholder="Tìm việc hoặc tên group (không cần gõ dấu)" autocomplete="off" enterkeyhint="search" value="${esc(this.query)}" />
+      <span class="chip" id="searchcount"></span>
+      <button class="iconbtn" id="searchclose" title="Đóng (Esc)">${icon("close")}</button></div>`;
+    const input = $("#searchinput", bar) as HTMLInputElement;
+    input.addEventListener("input", () => { this.query = input.value; this.renderList(); });
+    input.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); this.closeSearch(); } });
+    $("#searchclose", bar).addEventListener("click", () => this.closeSearch());
+  }
+
+  /** Làm đậm phần khớp từ khoá (so khớp không dấu nhưng vẫn giữ nguyên chữ gốc). */
+  private hl(text: string): string {
+    const q = this.searchOpen ? fold(this.query).split(/\s+/).filter(Boolean) : [];
+    if (!q.length) return esc(text);
+    // fold giữ nguyên độ dài khi chuỗi đã NFC và chỉ có dấu dựng sẵn; nếu lệch thì bỏ làm nổi để không sai vị trí.
+    const folded = fold(text.normalize("NFC"));
+    const src = text.normalize("NFC");
+    if (folded.length !== src.length) return esc(text);
+    const mark = new Array<boolean>(src.length).fill(false);
+    for (const w of q) for (let i = folded.indexOf(w); i >= 0; i = folded.indexOf(w, i + w.length)) for (let k = 0; k < w.length; k++) mark[i + k] = true;
+    let out = "", open = false;
+    for (let i = 0; i < src.length; i++) {
+      if (mark[i] !== open) { out += open ? "</mark>" : "<mark>"; open = mark[i]; }
+      out += esc(src[i]);
+    }
+    return out + (open ? "</mark>" : "");
+  }
+
+  /** Vuốt xuống ở đầu danh sách (cảm ứng) để mở tìm kiếm — giống Ghi chú/Nhắc nhở của iOS. */
+  private setupPullToSearch(scroller: HTMLElement): void {
+    let startY = -1, fired = false;
+    scroller.addEventListener("touchstart", (e) => { startY = scroller.scrollTop <= 0 ? e.touches[0].clientY : -1; fired = false; }, { passive: true });
+    scroller.addEventListener("touchmove", (e) => {
+      if (startY < 0 || fired || this.drag.active) return;
+      if (e.touches[0].clientY - startY > 70 && scroller.scrollTop <= 0) { fired = true; this.openSearch(); }
+    }, { passive: true });
+  }
+
+  // ============ Phím tắt trong app ============
+  private onKey(e: KeyboardEvent): void {
+    const typing = (e.target as HTMLElement)?.matches?.("input, textarea");
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape") { this.closeLayer(); return; }
+    if (mod && !e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); this.openSearch(); }
+    else if (mod && !e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); this.focusComposer(); }
+    else if (mod && !e.altKey && e.key.toLowerCase() === "z" && !typing) {
+      e.preventDefault();
+      this.toast(this.store.undo() ? "Đã hoàn tác" : "Không có gì để hoàn tác");
+    } else if (e.key === "/" && !typing && !mod) { e.preventDefault(); this.openSearch(); }
   }
 
   // ============ Thống kê / Đã xóa / Cài đặt ============
@@ -393,10 +490,18 @@ export class App {
         <div class="pagehead" style="margin-top:18px">Phím tắt</div>
         <div class="keys"><span class="chip code">Ctrl+Alt+N</span><span>Thêm nhanh (popup góc phải dưới)</span>
           <span class="chip code">Ctrl+Alt+M</span><span>Bật/tắt cửa sổ chính</span>
-          <span class="chip code">${esc(this.pinHotkey)}</span><span>Ghim / bỏ ghim luôn trên cùng</span></div>
+          <span class="chip code">${esc(this.pinHotkey)}</span><span>Ghim / bỏ ghim luôn trên cùng</span>
+          <span class="chip code">Ctrl+Alt+F</span><span>Mở app và tìm kiếm</span></div>
       </div>
+      <div class="pagehead" style="margin-top:18px">Phím tắt trong app</div>
+      <div class="keys"><span class="chip code">Ctrl+F</span><span>Tìm kiếm (hoặc phím <b>/</b>; trên điện thoại: vuốt xuống ở đầu danh sách)</span>
+        <span class="chip code">Ctrl+N</span><span>Thêm việc mới</span>
+        <span class="chip code">Ctrl+Z</span><span>Hoàn tác</span>
+        <span class="chip code">Esc</span><span>Đóng tìm kiếm / menu</span></div>
       <div class="pagehead" style="margin-top:18px">Dữ liệu</div>
-      <div class="setrow"><div class="grow">Nhập từ Mewstick bản WPF<small>Chọn file tasks.json (%AppData%\\Mewstick\\tasks.json). Các task nhập vào sẽ được thêm vào danh sách hiện có.</small></div>
+      <div class="setrow"><div class="grow">Xuất sao lưu<small>Tải về file JSON chứa toàn bộ task (kể cả đã xóa).</small></div>
+        <button class="btn" id="export">${icon("download")}</button></div>
+      <div class="setrow"><div class="grow">Nhập dữ liệu<small>Chọn file sao lưu của bản này, hoặc tasks.json của bản WPF (%AppData%\\Mewstick\\tasks.json). Chỉ thêm các mục chưa có, không ghi đè.</small></div>
         <button class="btn" id="import">Chọn file</button><input type="file" id="file" accept=".json" hidden /></div>`;
     $("#s-dark").addEventListener("click", () => this.store.updateSettings({ dark: !s.dark }));
     host.querySelector("#s-pin")?.addEventListener("click", () => void this.setPinned(!s.pinned));
@@ -404,16 +509,27 @@ export class App {
       const on = await platform.setAutostart(!s.autostart);
       this.store.updateSettings({ autostart: on });
     });
+    $("#export").addEventListener("click", () => {
+      const d = new Date(), p2 = (n: number) => String(n).padStart(2, "0");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(this.store.snapshot(), null, 2)], { type: "application/json" }));
+      a.download = `mewstick-backup-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
     const file = $("#file") as HTMLInputElement;
     $("#import").addEventListener("click", () => file.click());
     file.addEventListener("change", async () => {
       const f = file.files?.[0]; if (!f) return;
       try {
-        const items = importLegacy(await f.text());
+        const text = await f.text();
+        const parsed = JSON.parse(text);
+        const items: Task[] = Array.isArray(parsed) ? importLegacy(text) : (parsed.tasks as Task[]);
+        if (!Array.isArray(items)) throw new Error("sai định dạng");
         const have = new Set([...this.store.tasks, ...this.store.deleted].map((t) => t.id));
         const fresh = items.filter((t) => !have.has(t.id));
+        this.store.pushUndo();
         this.store.load({ version: 2, settings: this.store.settings, tasks: [...this.store.snapshot().tasks, ...fresh] });
-        this.store.refresh();
         this.store.updateSettings({});
         this.toast(`Đã nhập ${fresh.length} mục`);
       } catch { this.toast("File không hợp lệ"); }

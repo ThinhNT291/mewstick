@@ -29,6 +29,7 @@ export class Store {
   tasks: Task[] = [];
   deleted: Task[] = [];
   settings: Settings = { ...DEFAULT_SETTINGS };
+  private undoStack: string[] = [];
   private listeners: Array<() => void> = [];
   private persistListeners: Array<() => void> = [];
 
@@ -56,6 +57,23 @@ export class Store {
     if (persist) this.persistListeners.forEach((f) => f());
   }
 
+  // ---------------- Hoàn tác ----------------
+  /** Chụp trạng thái trước khi thay đổi (tối đa 50 bước). */
+  pushUndo(): void {
+    this.undoStack.push(JSON.stringify({ t: this.tasks, d: this.deleted }));
+    if (this.undoStack.length > 50) this.undoStack.shift();
+  }
+  get canUndo(): boolean { return this.undoStack.length > 0; }
+  undo(): boolean {
+    const snap = this.undoStack.pop();
+    if (!snap) return false;
+    const { t, d } = JSON.parse(snap) as { t: Task[]; d: Task[] };
+    this.tasks = t; this.deleted = d;
+    this.resort();
+    this.emit();
+    return true;
+  }
+
   /** Báo UI vẽ lại mà không lưu (vd. đang kéo thả). */
   refresh(): void { this.emit(false); }
 
@@ -65,6 +83,7 @@ export class Store {
   addFromText(raw: string, overrides?: { quadrant?: Quadrant; dueAt?: Date | null }): Task | null {
     const p = parseInput(raw);
     if (!p.clean) return null;
+    this.pushUndo();
     const quadrant = overrides?.quadrant ?? p.quadrant;
     const dueAt = overrides?.dueAt === undefined ? p.dueAt : overrides.dueAt;
     const t = blank({
@@ -82,6 +101,7 @@ export class Store {
   }
 
   toggleDone(task: Task): void {
+    this.pushUndo();
     task.isDone = !task.isDone;
     task.completedAt = task.isDone ? toLocalIso(new Date()) : null;
     this.resort();
@@ -90,6 +110,7 @@ export class Store {
 
   /** Xoá mềm. */
   deleteTask(task: Task): void {
+    this.pushUndo();
     this.softDelete(task);
     this.resort();
     this.emit();
@@ -104,6 +125,7 @@ export class Store {
 
   restoreTask(task: Task): void {
     if (!this.deleted.includes(task)) return;
+    this.pushUndo();
     this.deleted = this.deleted.filter((t) => t !== task);
     task.isDeleted = false;
     task.deletedAt = null;
@@ -115,12 +137,14 @@ export class Store {
   }
 
   purgeTask(task: Task): void {
+    this.pushUndo();
     this.deleted = this.deleted.filter((t) => t !== task);
     this.emit();
   }
 
   /** Sửa từ chuỗi gõ tắt (giống lúc thêm). Với group chỉ đổi tên. */
   editFromText(task: Task, raw: string): void {
+    this.pushUndo();
     if (task.isGroupHeader) {
       const name = raw.trim();
       if (name) task.content = name;
@@ -151,12 +175,14 @@ export class Store {
   }
 
   setQuadrant(task: Task, q: Quadrant): void {
+    this.pushUndo();
     task.quadrant = q;
     this.resort();
     this.emit();
   }
 
   setDue(task: Task, due: Date | null): void {
+    this.pushUndo();
     task.dueAt = due ? toLocalIso(due) : null;
     task.isNotified = false;
     this.resort();
@@ -235,6 +261,7 @@ export class Store {
   /** Tạo group mới ở đầu danh sách chứa task này. Trả về header để UI cho sửa tên. */
   createGroup(task: Task, name = "New group"): Task | null {
     if (task.isGroupHeader) return null;
+    this.pushUndo();
     const h = blank({ content: name, isGroupHeader: true, order: -1 });
     this.tasks.push(h);
     task.groupId = h.id;
@@ -245,6 +272,7 @@ export class Store {
 
   moveToGroup(task: Task, header: Task | null): void {
     if (task.isGroupHeader) return;
+    this.pushUndo();
     task.groupId = header ? header.id : null;
     if (header?.isCollapsed) header.isCollapsed = false;
     this.resort();
@@ -254,6 +282,7 @@ export class Store {
   /** Gỡ group, giữ các task bên trong. */
   ungroup(header: Task): void {
     if (!header.isGroupHeader) return;
+    this.pushUndo();
     this.members(header).forEach((m) => (m.groupId = null));
     this.tasks = this.tasks.filter((t) => t !== header);
     this.resort();
@@ -263,6 +292,7 @@ export class Store {
   /** Xoá group: các task bên trong sang danh sách đã xoá. */
   deleteGroup(header: Task): void {
     if (!header.isGroupHeader) return;
+    this.pushUndo();
     for (const m of this.members(header)) {
       m.groupId = null;
       this.softDelete(m);
@@ -288,6 +318,7 @@ export class Store {
     if (dragged.isGroupHeader || dragged === target) return false;
     const newGroup = target.isGroupHeader ? target.id : target.groupId;
     if (dragged.groupId === newGroup) return false;
+    this.pushUndo();
     dragged.groupId = newGroup;
     if (target.isGroupHeader && target.isCollapsed) target.isCollapsed = false;
     this.resort();

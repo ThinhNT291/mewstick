@@ -17,6 +17,11 @@
 | D13 | Icon dùng **Heroicons (outline)** — bộ icon của Tailwind. | Yêu cầu người dùng; đồng bộ nét, đổi màu theo `currentColor`. | 2026-12-05 |
 | D14 | Màu dòng chưa đặt ưu tiên: cùng dải xanh navy (hue 205–265°), **sáng hơn nền** một chút, đổi dần theo dòng; ô nhập có kiểu dòng task (không bo góc/padding ngoài). | Yêu cầu người dùng: khác nhau nhưng không chói. | 2026-12-05 |
 | D15 | Nhận diện thời gian mở rộng: giờ/ngày bằng chữ tiếng Việt, thứ trong tuần; thứ = lần tới, không tính hôm nay. | Yêu cầu người dùng; "hôm nay" hiếm khi là ý người gõ thứ trùng hôm nay. | 2026-12-05 |
+| D16 | Icon app = ảnh huy hiệu navy (do người dùng cung cấp), đã tách nền (nền caro "giả trong suốt" bị nướng vào ảnh), phần trong vòng tròn tô trắng, cắt sát viền. Dùng cho app, tray, bộ cài NSIS (sidebar/header). | Yêu cầu người dùng. | 2026-12-05 |
+| D17 | **Tìm kiếm:** Ctrl+F và `/` trong app; **Ctrl+Alt+F** toàn cục (mở app + tìm); nút kính lúp ở thanh tiêu đề; **vuốt xuống ở đầu danh sách** trên cảm ứng. KHÔNG dùng Win+F. | Win+F là phím của Windows (Feedback Hub) nên không đăng ký được/đè phím hệ thống. Vuốt xuống là mẫu quen thuộc (Ghi chú/Nhắc nhở iOS) nhưng khó phát hiện → luôn kèm nút kính lúp nhìn thấy được. | 2026-12-05 |
+| D18 | Tìm không phân biệt hoa/thường/dấu, mọi từ phải khớp; khớp task trong group thu gọn vẫn hiện; khớp tên group thì hiện cả task trong group; tắt kéo thả khi đang lọc. | Tránh thao tác sắp xếp trên danh sách đã lọc. | 2026-12-05 |
+| D19 | **Hoàn tác** (Ctrl+Z, nút trong thông báo sau khi xoá, 50 bước) bằng snapshot JSON trước mỗi thay đổi, gồm cả kéo thả. | Đơn giản, đúng cho mọi thao tác. | 2026-12-05 |
+| D20 | **Xuất/nhập sao lưu** JSON; nhập chỉ thêm mục chưa có (theo id), tự nhận file bản WPF hoặc bản này. | Không ghi đè dữ liệu. | 2026-12-05 |
 
 ## Giữ nguyên hành vi từ bản WPF
 - Gõ tắt `-gq -kq -gk -kk`, `-hh:mm`, `-dd/mm`; Enter lần đầu không mã → hỏi mức ưu tiên; Enter lần hai → thêm không mã.

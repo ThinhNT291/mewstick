@@ -11,6 +11,8 @@ export interface DragState { id: string; isGroup: boolean }
 
 export class DragController {
   active: DragState | null = null;
+  /** true khi đang tìm kiếm (danh sách đã lọc) — tắt kéo thả. */
+  disabled = false;
   private ghost: HTMLElement | null = null;
   private suppressUntil = 0;
 
@@ -22,7 +24,7 @@ export class DragController {
   }
 
   private down(e: PointerEvent): void {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || this.disabled) return;
     const el = (e.target as HTMLElement).closest<HTMLElement>(".row[data-id]");
     if (!el || (e.target as HTMLElement).closest("button, input")) return;
     const task = this.store.find(el.dataset.id!);
@@ -54,6 +56,7 @@ export class DragController {
   }
 
   private start(task: Task, el: HTMLElement, e: PointerEvent): void {
+    this.store.pushUndo(); // cho phép hoàn tác thao tác kéo thả
     this.active = { id: task.id, isGroup: task.isGroupHeader };
     this.suppressUntil = Infinity;
     const r = el.getBoundingClientRect();

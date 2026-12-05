@@ -87,7 +87,7 @@ export async function notify(title: string, body: string): Promise<void> {
   } catch (e) { console.warn("notify", e); }
 }
 
-export interface ShortcutHandlers { quickAdd: () => void; toggleWindow: () => void; togglePin: () => void }
+export interface ShortcutHandlers { quickAdd: () => void; toggleWindow: () => void; togglePin: () => void; search: () => void }
 
 /** Đăng ký phím tắt toàn cục (chỉ desktop). Trả về phím tắt đã dùng cho ghim (có thể là phương án dự phòng). */
 export async function registerShortcuts(h: ShortcutHandlers): Promise<{ pin: string } | null> {
@@ -97,6 +97,7 @@ export async function registerShortcuts(h: ShortcutHandlers): Promise<{ pin: str
     const on = (fn: () => void) => (e: { state: string }) => { if (e.state === "Pressed") fn(); };
     await g.register("CommandOrControl+Alt+N", on(h.quickAdd));
     await g.register("CommandOrControl+Alt+M", on(h.toggleWindow));
+    try { await g.register("CommandOrControl+Alt+F", on(h.search)); } catch (e) { console.warn("Ctrl+Alt+F bị chiếm", e); }
     let pin = "Super+Control+G";
     try { await g.register(pin, on(h.togglePin)); }
     catch { pin = "Control+Alt+G"; await g.register(pin, on(h.togglePin)); }

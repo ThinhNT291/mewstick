@@ -10,7 +10,7 @@
 ## Việc kế tiếp (Windows)
 - [x] Popup "Thêm nhanh" riêng (đã làm, chưa test trên Windows: vị trí góc phải dưới có tính chừa taskbar xấp xỉ 72px, popup theo sáng/tối của hệ thống chứ không theo cài đặt app).
 - [x] Font Inter (gói cục bộ qua @fontsource-variable/inter, có subset tiếng Việt) – đã làm.
-- [ ] Icon app chất lượng cao (nguồn hiện chỉ 32×32 phóng to → mờ). Thay `docs/app-icon-source.png` rồi `npx tauri icon`.
+- [x] Icon app (ảnh huy hiệu navy, `docs/app-icon-source.png`). Muốn thay: đặt ảnh vuông ≥1024px rồi `npx tauri icon <ảnh>`. Ở cỡ 16px vòng đỏ mảnh gần như mất – nếu cần có thể làm bản đơn giản riêng cho icon nhỏ.
 - [ ] Icon tray tối/sáng theo theme hệ thống.
 - [ ] Kéo task giữa các group qua dòng member hiện giữ nguyên vị trí theo ưu tiên (không sắp xếp tay trong group) — giống bản WPF.
 - [x] CI GitHub Actions build NSIS cho Windows (`.github/workflows/mewstick-tauri.yml`): tải file .exe ở tab Actions → run → Artifacts.
@@ -22,3 +22,9 @@
 - [ ] Nút "Thêm nhanh" nổi / widget thay cho phím tắt toàn cục.
 - [ ] Ký APK (keystore tự tạo) để cài thủ công; không cần Play Store.
 - [ ] Safe-area/notch, bàn phím ảo che ô nhập.
+
+## Gợi ý tiếp (chưa làm)
+- [ ] Tải file sao lưu trên Android WebView (thẻ `<a download>` không chạy) → dùng plugin dialog/fs của Tauri khi làm bản Android.
+- [ ] Chọn hẹn "tuần sau", "cuối tuần"; lặp lại công việc (hàng ngày/tuần).
+- [ ] Tìm kiếm trong trang "Đã xóa".
+- [ ] Phím tắt Delete/Space khi chọn dòng (cần khái niệm chọn dòng bằng bàn phím).
