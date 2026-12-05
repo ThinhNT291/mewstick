@@ -48,7 +48,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
@@ -58,10 +57,10 @@ jobs:
       - run: npm ci
       - run: npx tauri android init --ci
         env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+          NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
       - run: npx tauri android build --apk --debug --target aarch64
         env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
+          NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
       - uses: actions/upload-artifact@v4
         with:
           name: Mtask-Android-APK
