@@ -1,3 +1,4 @@
+import "@fontsource-variable/inter";
 import "./style.css";
 import { Store } from "./core/store";
 import * as platform from "./platform";

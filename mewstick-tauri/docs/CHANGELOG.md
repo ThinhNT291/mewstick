@@ -8,3 +8,6 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Giao diện navy sáng/tối + script tương phản (tất cả cặp đạt WCAG AA).
 - Rust: lưu file nguyên tử, tray, đóng=ẩn, single-instance, nhớ cửa sổ, phím tắt toàn cục, autostart, thông báo.
 - Kiểm tra đã làm: `vitest` (18 pass), `tsc --noEmit`, `vite build`, `cargo check` (Linux), kịch bản Playwright trên Chromium (thêm task, tạo group, kéo task vào group, kéo group đổi chỗ, tick, thu gọn, dark, bottom bar, lưu/tải lại — không lỗi console).
+
+## 2.0.0-alpha.2
+- Đổi font sang Inter, đóng gói cục bộ (chạy offline, hỗ trợ tiếng Việt).

@@ -9,7 +9,7 @@
 
 ## Việc kế tiếp (Windows)
 - [ ] Popup "Thêm nhanh" riêng (cửa sổ nhỏ góc phải dưới) thay vì mở cả app — hiện Ctrl+Alt+N chỉ đưa app lên và trỏ vào ô nhập.
-- [ ] Font Nunito đóng gói cục bộ (hiện dùng font hệ thống: Nunito nếu máy có, nếu không Segoe UI).
+- [x] Font Inter (gói cục bộ qua @fontsource-variable/inter, có subset tiếng Việt) – đã làm.
 - [ ] Icon app chất lượng cao (nguồn hiện chỉ 32×32 phóng to → mờ). Thay `docs/app-icon-source.png` rồi `npx tauri icon`.
 - [ ] Icon tray tối/sáng theo theme hệ thống.
 - [ ] Kéo task giữa các group qua dòng member hiện giữ nguyên vị trí theo ưu tiên (không sắp xếp tay trong group) — giống bản WPF.

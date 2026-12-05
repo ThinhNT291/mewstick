@@ -22,7 +22,7 @@
 html, body, #app { height: 100%; margin: 0; }
 body {
   background: var(--bg); color: var(--text);
-  font: 13px/1.4 "Nunito", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 13px/1.4 "Inter Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   overflow: hidden; user-select: none; -webkit-user-select: none;
 }
 button, input, select { font: inherit; color: inherit; }
