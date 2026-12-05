@@ -20,7 +20,7 @@ public static class StartupService
 
         if (enabled)
         {
-            var exePath = Environment.ProcessPath;
+            var exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
             if (!string.IsNullOrEmpty(exePath))
                 key.SetValue(ValueName, $"\"{exePath}\" --startup");
         }

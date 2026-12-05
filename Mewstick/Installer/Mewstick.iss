@@ -1,4 +1,4 @@
-; Script Inno Setup cho Mewstick (bản framework-dependent, cần .NET 8 Desktop Runtime)
+; Script Inno Setup cho Mewstick (.NET Framework 4.8: có sẵn trong Windows 10 1903+ / Windows 11)
 ; Nếu thư mục publish của bạn khác, sửa dòng PublishDir bên dưới.
 
 #define MyAppName "Mewstick"
@@ -6,7 +6,7 @@
 #define MyAppPublisher "ThinhNT"
 #define MyAppURL "https://quanlysv.vercel.app"
 #define MyAppExe "Mewstick.exe"
-#define PublishDir "D:\Mewstick\Mewstick\bin\Release\net8.0-windows10.0.19041.0\win-x64"
+#define PublishDir "..\bin\Release\net48\publish"
 
 [Setup]
 AppId={{B7A3C1D2-5E4F-4A6B-9C8D-1F2E3A4B5C6D}
@@ -62,16 +62,13 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\{#MyAppExe}"; Description: "Mở Mewstick ngay"; Flags: nowait postinstall skipifsilent
 
 [Code]
-function IsDotNet8DesktopInstalled(): Boolean;
+{ .NET Framework 4.8 trở lên: giá trị Release >= 528040 }
+function IsDotNet48Installed(): Boolean;
 var
-  FindRec: TFindRec;
+  Release: Cardinal;
 begin
-  Result := False;
-  if FindFirst(ExpandConstant('{commonpf64}\dotnet\shared\Microsoft.WindowsDesktop.App\8.*'), FindRec) then
-  begin
-    Result := True;
-    FindClose(FindRec);
-  end;
+  Result := RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', Release)
+            and (Release >= 528040);
 end;
 
 function InitializeSetup(): Boolean;
@@ -79,12 +76,12 @@ var
   ErrorCode: Integer;
 begin
   Result := True;
-  if not IsDotNet8DesktopInstalled() then
+  if not IsDotNet48Installed() then
   begin
-    if MsgBox('Mewstick cần ".NET 8 Desktop Runtime (x64)" nhưng máy này chưa có.' + #13#10 +
+    if MsgBox('Mewstick cần ".NET Framework 4.8" nhưng máy này chưa có (Windows 10 bản cũ).' + #13#10 +
               'Bấm Yes để mở trang tải về, cài xong hãy chạy lại bộ cài này.',
               mbConfirmation, MB_YESNO) = IDYES then
-      ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet/8.0', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+      ShellExec('open', 'https://dotnet.microsoft.com/download/dotnet-framework/net48', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
     Result := False;
   end;
 end;

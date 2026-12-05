@@ -47,8 +47,10 @@ public static class ThemeService
         IsDark = dark;
 
         var resources = System.Windows.Application.Current.Resources;
-        foreach (var (key, colors) in Palette)
+        foreach (var entry in Palette)
         {
+            var key = entry.Key;
+            var colors = entry.Value;
             var color = (Color)System.Windows.Media.ColorConverter.ConvertFromString(dark ? colors.Dark : colors.Light);
             var brush = new SolidColorBrush(color);
             brush.Freeze();

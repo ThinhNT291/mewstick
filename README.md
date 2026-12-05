@@ -1,18 +1,22 @@
 # Mewstick (.NET / WPF)
 
-Bản viết lại của Mewstick từ Tauri sang **.NET 8 + WPF**, giữ nguyên các tính năng cốt lõi:
+Bản viết lại của Mewstick từ Tauri sang **WPF trên .NET Framework 4.8**, giữ nguyên các tính năng cốt lõi:
 danh sách task, cửa sổ "thêm nhanh" (quick add) dạng popup frameless, tray icon, phím tắt toàn cục,
 single-instance.
 
-## Chạy thử
+## Chạy thử và đóng gói
 
 ```bash
 cd Mewstick
-dotnet restore
-dotnet run --project Mewstick
+dotnet run
 ```
 
 (Chỉ chạy được trên Windows vì dùng WPF + Win32 API cho hotkey/tray.)
+
+- **Yêu cầu:** .NET Framework 4.8 — có sẵn trong Windows 10 (từ bản 1903) và Windows 11 nên máy người dùng
+  không phải cài runtime. Bộ cài (`Installer/Mewstick.iss`) kiểm tra và hướng dẫn tải nếu thiếu.
+- **Đóng gói:** Visual Studio → Publish (profile `FolderProfile`, ra `Mewstick\bin\Release\net48\publish`),
+  rồi compile `Mewstick.iss` bằng Inno Setup. Hoặc: `dotnet publish -c Release`.
 
 ## Kiến trúc
 

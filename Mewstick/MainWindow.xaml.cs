@@ -59,8 +59,8 @@ public partial class MainWindow : Window
         if (s.Left is not { } left || s.Top is not { } top || s.Width is not { } width || s.Height is not { } height)
             return;
 
-        width = Math.Clamp(width, MinWidth, MaxWidth);
-        height = Math.Clamp(height, MinHeight, MaxHeight);
+        width = Math.Max(MinWidth, Math.Min(width, MaxWidth));
+        height = Math.Max(MinHeight, Math.Min(height, MaxHeight));
 
         double screenLeft = SystemParameters.VirtualScreenLeft;
         double screenTop = SystemParameters.VirtualScreenTop;
