@@ -2,6 +2,8 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import { Store } from "./core/store";
 import { fromLocalIso } from "./core/time";
+import { fold } from "./core/search";
+import "./lockdown";
 import * as platform from "./platform";
 import { App } from "./ui/app";
 import { L, detectLang, setLang } from "./i18n";
@@ -54,7 +56,15 @@ async function boot(): Promise<void> {
     search: async () => { await platform.showWindow(); app.openSearch(); },
   }).then((r) => { if (r) app.setPinHotkey(r.pin); });
 
-  void platform.onQuickTask(({ text, groupId }) => store.addFromText(text, groupId ? { groupId } : undefined));
+  void platform.onQuickTask(({ text, groupId, newGroup }) => {
+    let gid = groupId;
+    if (!gid && newGroup) {
+      // Dùng lại group trùng tên (không phân biệt hoa/thường/dấu) thay vì tạo bản sao.
+      const same = store.groups().find((g) => fold(g.content) === fold(newGroup));
+      gid = same ? same.id : store.createEmptyGroup(newGroup).id;
+    }
+    store.addFromText(text, gid ? { groupId: gid } : undefined);
+  });
 }
 
 void boot();

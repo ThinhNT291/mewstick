@@ -124,7 +124,7 @@ export async function onQuickTask(handler: (task: QuickTask) => void): Promise<v
 }
 
 /** Việc gửi từ popup Thêm nhanh sang cửa sổ chính. */
-export interface QuickTask { text: string; groupId: string | null }
+export interface QuickTask { text: string; groupId: string | null; /** tên group sẽ tạo mới (nếu chưa có) rồi thêm việc vào đó */ newGroup?: string | null }
 
 /**
  * Giao diện của popup Thêm nhanh. Gõ "@" để chọn group: ↑/↓ chọn, Tab (hoặc Enter) xác nhận; sau đó gõ nội dung và Enter
@@ -142,9 +142,10 @@ export async function runQuickWindow(): Promise<void> {
   const chip = document.getElementById("qchip")!;
   const listEl = document.getElementById("qlist")!;
   const ROW = 28, BASE = 60;
-  let groups: Array<{ id: string; name: string }> = [];
-  let chosen: { id: string; name: string } | null = null;
-  let matches: typeof groups = [];
+  type Opt = { id: string | null; name: string; isNew?: boolean };
+  let groups: Opt[] = [];
+  let chosen: Opt | null = null;
+  let matches: Opt[] = [];
   let sel = 0, open = false;
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -154,20 +155,23 @@ export async function runQuickWindow(): Promise<void> {
   };
   const resize = (rows: number) => { void invoke("quick_resize", { height: BASE + (rows ? rows * ROW + 10 : 0) }).catch(() => {}); };
   const renderChip = () => {
-    chip.innerHTML = chosen ? `<span class="qchip">@${esc(chosen.name)}</span>` : "";
+    chip.innerHTML = chosen ? `<span class="qchip${chosen.isNew ? " new" : ""}" title="${chosen.isNew ? L("Group mới", "New group") : ""}">${chosen.isNew ? "＋" : "@"}${esc(chosen.name)}</span>` : "";
   };
-  /** Đoạn "@abc" ở cuối ô nhập (đứng đầu hoặc sau dấu cách). */
-  const fragment = () => /(?:^|\s)@([^\s@]*)$/.exec(input.value);
+  /** Đoạn "@abc" ở cuối ô nhập (đứng đầu hoặc sau dấu cách); tên group được phép có dấu cách. */
+  const fragment = () => /(?:^|\s)@([^@]*)$/.exec(input.value);
   const closeList = () => { if (open) { open = false; listEl.hidden = true; resize(0); } };
   const refreshList = () => {
     const m = fragment();
     if (!m) { closeList(); return; }
-    const q = fold(m[1]);
+    const name = m[1].trim();
+    const q = fold(name);
     matches = groups.filter((g) => fold(g.name).includes(q));
+    // Gõ tên chưa có (hoặc khác hẳn tên có sẵn) thì cho tạo group mới với đúng tên đó.
+    if (name && !groups.some((g) => fold(g.name) === q)) matches.push({ id: null, name, isNew: true });
     sel = Math.min(sel, Math.max(0, matches.length - 1));
     listEl.innerHTML = matches.length
-      ? matches.map((g, i) => `<div class="qitem${i === sel ? " sel" : ""}" data-i="${i}">${esc(g.name)}</div>`).join("")
-      : `<div class="qempty">${groups.length ? L("Không có group khớp", "No matching group") : L("Chưa có group nào", "No groups yet")}</div>`;
+      ? matches.map((g, i) => `<div class="qitem${i === sel ? " sel" : ""}${g.isNew ? " new" : ""}" data-i="${i}">${g.isNew ? `＋ ${L("Tạo group", "Create group")} “${esc(g.name)}”` : esc(g.name)}</div>`).join("")
+      : `<div class="qempty">${groups.length ? L("Gõ tên để lọc, hoặc tên mới để tạo group", "Type to filter, or a new name to create a group") : L("Chưa có group nào — gõ tên để tạo", "No groups yet — type a name to create one")}</div>`;
     listEl.hidden = false; open = true;
     listEl.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
     resize(Math.min(Math.max(matches.length, 1), 6));
@@ -176,7 +180,7 @@ export async function runQuickWindow(): Promise<void> {
     const g = matches[sel];
     if (!g) return;
     chosen = g;
-    input.value = input.value.replace(/(^|\s)@[^\s@]*$/, "$1");
+    input.value = input.value.replace(/(^|\s)@[^@]*$/, "$1");
     renderChip(); closeList(); input.focus();
   };
   const close = async () => { input.value = ""; chosen = null; renderChip(); closeList(); await win.hide(); };
@@ -199,7 +203,7 @@ export async function runQuickWindow(): Promise<void> {
     if (e.key === "Escape") { if (open) { closeList(); } else await close(); return; }
     if (e.key === "Backspace" && !input.value && chosen) { chosen = null; renderChip(); return; }
     if (e.key !== "Enter" || !input.value.trim()) return;
-    const task: QuickTask = { text: input.value, groupId: chosen?.id ?? null };
+    const task: QuickTask = { text: input.value, groupId: chosen?.id ?? null, newGroup: chosen?.isNew ? chosen.name : null };
     await emit("quick-add-task", task);
     await close();
   });

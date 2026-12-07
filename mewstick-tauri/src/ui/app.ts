@@ -166,7 +166,7 @@ export class App {
         if (e.key === "Enter") { e.preventDefault(); this.submitNew(); }
         else if (e.key === "Escape") { this.pendingText = null; this.showHelp = false; this.renderExtra(); }
       });
-      $("#newgroup", host).addEventListener("click", () => { const h = this.store.createEmptyGroup(); this.beginEdit(h.id); });
+      $("#newgroup", host).addEventListener("click", () => { const h = this.store.createEmptyGroup(L("Group mới", "New group")); this.beginEdit(h.id); });
       host.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("#cleartarget")) { this.targetGroupId = null; this.renderTarget(); input!.focus(); } });
       $("#help", host).addEventListener("click", () => { this.showHelp = !this.showHelp; this.renderExtra(); });
     }
@@ -440,7 +440,7 @@ export class App {
         this.item(m, L("Hoãn sang mai", "Snooze until tomorrow"), () => this.snooze([t], "tomorrow"));
       }
       this.sep(m);
-      this.item(m, L("Tạo group", "Create group"), () => { const h = s.createGroup(t); if (h) this.beginEdit(h.id); });
+      this.item(m, L("Tạo group", "Create group"), () => { const h = s.createGroup(t, L("Group mới", "New group")); if (h) this.beginEdit(h.id); });
       const others = s.groups().filter((g) => g.id !== t.groupId);
       if (others.length) this.item(m, t.groupId ? L("Chuyển sang group…", "Move to group…") : L("Thêm vào group…", "Add to group…"), () => this.openGroupPicker(t, x, y));
       if (t.groupId) this.item(m, L("Đưa ra khỏi group", "Remove from group"), () => s.moveToGroup(t, null));
