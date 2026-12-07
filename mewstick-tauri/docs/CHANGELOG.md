@@ -48,6 +48,10 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Icon mới: ô vuông trắng + dấu tick xanh lá dày, không vòng tròn; áp dụng cho app, tray, installer, sidebar.
 - Chấm đỏ trên icon khay và taskbar (Windows overlay) khi có việc quá giờ chưa tick.
 
+## 2.0.0-alpha.13 — Icon mới (C1)
+- Icon C1: nền navy bo tròn, ba dòng kẻ trắng, huy hiệu tick xanh lá ở góc dưới phải. Áp cho exe/ico/icns, các cỡ Windows Store, Android (mipmap), tray (`tray.png`, `tray-badge.png` có chấm đỏ góc trên phải), icon phủ taskbar (`overlay-dot.png`), logo trên thanh tiêu đề/sidebar, ảnh bộ cài NSIS (`sidebar.bmp`, `header.bmp`).
+- Nguồn: `docs/icon-options/c1-lines.svg` → `docs/app-icon-source.png` (1024px) → `npx tauri icon docs/app-icon-source.png`.
+
 ## 2.0.0-alpha.12 — Thêm nhanh chọn group, chữ nhỏ hơn
 - Popup Ctrl+Alt+N: gõ `@` hiện danh sách group (lọc theo chữ gõ sau @, không cần dấu); ↑/↓ chọn, Tab hoặc Enter xác nhận → chip `@Group` hiện cạnh ô nhập, Enter ghi việc vào group đó; Backspace trên ô trống bỏ chip; Esc đóng danh sách. Cửa sổ popup tự cao lên (mép dưới cố định) qua lệnh Rust `quick_resize`; danh sách group đọc lại từ file mỗi lần popup hiện.
 - Chữ 12 → 11px, dòng 34 → 30px, chip 10px.
