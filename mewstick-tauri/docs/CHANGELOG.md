@@ -48,6 +48,10 @@ Khởi tạo bản Tauri 2, port đủ tính năng của bản WPF 1.0.3:
 - Icon mới: ô vuông trắng + dấu tick xanh lá dày, không vòng tròn; áp dụng cho app, tray, installer, sidebar.
 - Chấm đỏ trên icon khay và taskbar (Windows overlay) khi có việc quá giờ chưa tick.
 
+## Quy trình phiên bản
+- `npm run release` tự nâng **minor** (x.y.z → x.(y+1).0) ở `tauri.conf.json`, `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock` (script `scripts/bump-version.mjs`) rồi build bộ cài; nhớ commit các file đổi số. `npm run release:nobump` build không nâng (CI dùng cái này).
+- Thông tin tác giả: ThinhNT <tienthinh036@gmail.com> (package.json, Cargo.toml, publisher/copyright của bộ cài, mục Giới thiệu trong Cài đặt).
+
 ## 2.0.0-alpha.14 — Khoá hành vi web, tạo group từ Thêm nhanh
 - `src/lockdown.ts`: chặn menu chuột phải mặc định của WebView (Back/Refresh/Save as/Print/More tools), Ctrl+P/S/U/J/G/O, zoom (Ctrl+lăn, Ctrl +/−/0), Alt+←/→, kéo-thả link/ảnh/file vào cửa sổ, chuột giữa, gạch đỏ chính tả. Bản build (PROD) chặn thêm F5/Ctrl+R/F12/Ctrl+Shift+I; khi `npm run app` (DEV) vẫn để F5/F12 để debug. Áp cho cả popup Thêm nhanh.
 - Popup Thêm nhanh: gõ `@` + tên (được có dấu cách) chưa có → mục "＋ Tạo group “tên”"; Tab/Enter chọn → thẻ `＋tên`; Enter ghi việc vào group mới (tạo nếu chưa có, dùng lại group trùng tên không phân biệt hoa/thường/dấu).

@@ -40,7 +40,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "publisher": "ThinhNT291",
+    "publisher": "ThinhNT",
+    "copyright": "© ThinhNT - tienthinh036@gmail.com",
     "shortDescription": "Ghi chú việc cần làm theo ma trận Eisenhower",
     "windows": {
       "nsis": {
