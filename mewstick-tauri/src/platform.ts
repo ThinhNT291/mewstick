@@ -115,37 +115,102 @@ export async function openQuick(): Promise<void> {
 }
 
 /** Cửa sổ chính nhận task từ popup Thêm nhanh (hai cửa sổ không ghi file cùng lúc: chỉ cửa sổ chính ghi). */
-export async function onQuickTask(handler: (text: string) => void): Promise<void> {
+export async function onQuickTask(handler: (task: QuickTask) => void): Promise<void> {
   if (!isTauri()) return;
   try {
     const { listen } = await import("@tauri-apps/api/event");
-    await listen<string>("quick-add-task", (e) => handler(e.payload));
+    await listen<QuickTask | string>("quick-add-task", (e) => handler(typeof e.payload === "string" ? { text: e.payload, groupId: null } : e.payload));
   } catch (e) { console.warn("onQuickTask", e); }
 }
 
-/** Giao diện của popup Thêm nhanh. */
+/** Việc gửi từ popup Thêm nhanh sang cửa sổ chính. */
+export interface QuickTask { text: string; groupId: string | null }
+
+/**
+ * Giao diện của popup Thêm nhanh. Gõ "@" để chọn group: ↑/↓ chọn, Tab (hoặc Enter) xác nhận; sau đó gõ nội dung và Enter
+ * để thêm việc vào group đó. Backspace trên ô trống bỏ group đã chọn. Danh sách group đọc từ file dữ liệu mỗi lần popup hiện lên.
+ */
 export async function runQuickWindow(): Promise<void> {
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const { emit } = await import("@tauri-apps/api/event");
+  const { fold } = await import("./core/search");
   const win = getCurrentWindow();
   document.body.classList.add("quick");
   document.getElementById("app")!.innerHTML =
-    `<div class="quickbox"><input id="q" placeholder="${L("Thêm nhanh: Họp nhóm -gq -14:30 -25/12", "Quick add: Team meeting -p1 -14:30 -25/12")}" autocomplete="off" /></div>`;
+    `<div class="quickbox"><div class="qrow"><span id="qchip"></span><input id="q" placeholder="${L("Thêm nhanh: Họp nhóm -gq -14:30  ·  @ để chọn group", "Quick add: Team meeting -p1 -14:30  ·  @ to pick a group")}" autocomplete="off" /></div><div id="qlist" class="qlist" hidden></div></div>`;
   const input = document.getElementById("q") as HTMLInputElement;
-  const close = async () => { input.value = ""; await win.hide(); };
+  const chip = document.getElementById("qchip")!;
+  const listEl = document.getElementById("qlist")!;
+  const ROW = 28, BASE = 60;
+  let groups: Array<{ id: string; name: string }> = [];
+  let chosen: { id: string; name: string } | null = null;
+  let matches: typeof groups = [];
+  let sel = 0, open = false;
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+  const loadGroups = async () => {
+    const d = await loadData();
+    groups = (d?.tasks ?? []).filter((t) => t.isGroupHeader && !t.isDeleted).sort((a, b) => a.order - b.order).map((t) => ({ id: t.id, name: t.content }));
+  };
+  const resize = (rows: number) => { void invoke("quick_resize", { height: BASE + (rows ? rows * ROW + 10 : 0) }).catch(() => {}); };
+  const renderChip = () => {
+    chip.innerHTML = chosen ? `<span class="qchip">@${esc(chosen.name)}</span>` : "";
+  };
+  /** Đoạn "@abc" ở cuối ô nhập (đứng đầu hoặc sau dấu cách). */
+  const fragment = () => /(?:^|\s)@([^\s@]*)$/.exec(input.value);
+  const closeList = () => { if (open) { open = false; listEl.hidden = true; resize(0); } };
+  const refreshList = () => {
+    const m = fragment();
+    if (!m) { closeList(); return; }
+    const q = fold(m[1]);
+    matches = groups.filter((g) => fold(g.name).includes(q));
+    sel = Math.min(sel, Math.max(0, matches.length - 1));
+    listEl.innerHTML = matches.length
+      ? matches.map((g, i) => `<div class="qitem${i === sel ? " sel" : ""}" data-i="${i}">${esc(g.name)}</div>`).join("")
+      : `<div class="qempty">${groups.length ? L("Không có group khớp", "No matching group") : L("Chưa có group nào", "No groups yet")}</div>`;
+    listEl.hidden = false; open = true;
+    listEl.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+    resize(Math.min(Math.max(matches.length, 1), 6));
+  };
+  const choose = () => {
+    const g = matches[sel];
+    if (!g) return;
+    chosen = g;
+    input.value = input.value.replace(/(^|\s)@[^\s@]*$/, "$1");
+    renderChip(); closeList(); input.focus();
+  };
+  const close = async () => { input.value = ""; chosen = null; renderChip(); closeList(); await win.hide(); };
+
+  input.addEventListener("input", () => { sel = 0; refreshList(); });
+  listEl.addEventListener("pointerdown", (e) => {
+    const it = (e.target as HTMLElement).closest<HTMLElement>("[data-i]");
+    if (it) { e.preventDefault(); sel = +it.dataset.i!; choose(); }
+  });
   input.addEventListener("keydown", async (e) => {
-    if (e.key === "Escape") { await close(); return; }
+    if (open && matches.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        sel = (sel + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length;
+        refreshList(); return;
+      }
+      if (e.key === "Tab" || e.key === "Enter") { e.preventDefault(); choose(); return; }
+    }
+    if (e.key === "Tab") { e.preventDefault(); return; } // không để Tab nhảy focus ra khỏi ô
+    if (e.key === "Escape") { if (open) { closeList(); } else await close(); return; }
+    if (e.key === "Backspace" && !input.value && chosen) { chosen = null; renderChip(); return; }
     if (e.key !== "Enter" || !input.value.trim()) return;
-    await emit("quick-add-task", input.value);
+    const task: QuickTask = { text: input.value, groupId: chosen?.id ?? null };
+    await emit("quick-add-task", task);
     await close();
   });
-  // Hiện lên thì trỏ vào ô nhập; mất focus thì ẩn.
+  // Hiện lên thì nạp lại danh sách group và trỏ vào ô nhập; mất focus thì ẩn.
   // (bỏ qua sự kiện mất focus đầu tiên khi cửa sổ vừa tạo, nếu không popup tự ẩn trước khi kịp hiện)
   let hadFocus = false;
   await win.onFocusChanged(({ payload: focused }) => {
-    if (focused) { hadFocus = true; input.focus(); }
-    else if (hadFocus) { hadFocus = false; void win.hide(); }
+    if (focused) { hadFocus = true; input.focus(); void loadGroups(); }
+    else if (hadFocus) { hadFocus = false; closeList(); void win.hide(); } // mất focus: chỉ ẩn, giữ chữ đang gõ
   });
+  await loadGroups();
   input.focus();
 }
 

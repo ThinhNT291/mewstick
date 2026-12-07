@@ -22,7 +22,7 @@
 html, body, #app { height: 100%; margin: 0; }
 body {
   background: var(--bg); color: var(--text);
-  font: 12px/1.4 "Inter Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 11px/1.4 "Inter Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   overflow: hidden; user-select: none; -webkit-user-select: none;
 }
 button, input, select { font: inherit; color: inherit; }
@@ -77,11 +77,11 @@ svg.ic { width: 20px; height: 20px; flex: none; }
 .page.active { display: flex; }
 .scroll { overflow-y: auto; flex: 1; min-height: 0; padding: 8px 12px 16px; }
 #scroll { padding-top: 0; padding-left: 0; padding-right: 0; }
-.pagehead { font-size: 15px; font-weight: 800; margin: 4px 0 10px; }
+.pagehead { font-size: 14px; font-weight: 800; margin: 4px 0 10px; }
 
 /* ===== Ô nhập ===== */
 .composer { padding: 0; position: relative; border-bottom: 1px solid var(--border); background: var(--surface); }
-.composer .field { display: flex; gap: 8px; align-items: center; min-height: 34px; padding: 4px 4px 4px 10px; }
+.composer .field { display: flex; gap: 8px; align-items: center; min-height: 30px; padding: 3px 4px 3px 10px; }
 .composer .field:focus-within { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .composer input { flex: 1; border: 0; outline: 0; background: none; padding: 0; user-select: text; -webkit-user-select: text; min-width: 0; }
 .composer input::placeholder { color: var(--muted); }
@@ -116,14 +116,14 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .row .content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .row .content.edit { user-select: text; }
 .row input.edit { width: 100%; background: var(--surface2); border: 1px solid var(--accent); border-radius: 6px; padding: 5px 8px; color: var(--text); user-select: text; -webkit-user-select: text; }
-.check { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; flex: none; color: transparent; }
-.check svg.ic { width: 12px; height: 12px; stroke-width: 3; }
+.check { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; flex: none; color: transparent; }
+.check svg.ic { width: 11px; height: 11px; stroke-width: 3; }
 .done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chip svg.ic { width: 12px; height: 12px; stroke-width: 2; vertical-align: -2px; margin-right: 2px; }
-.chip { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: var(--surface2); color: var(--muted); white-space: nowrap; }
+.chip { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: var(--surface2); color: var(--muted); white-space: nowrap; }
 .chip.due { color: var(--accent); }
 .chip.late { color: var(--danger); }
-.more { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); opacity: .75; flex: none; }
+.more { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); opacity: .75; flex: none; }
 .row:hover .more, .more:focus-visible { opacity: 1; background: var(--surface2); }
 .row.group { background: linear-gradient(90deg, var(--gb1, var(--group-bg)), var(--gb2, var(--group-bg2))); color: var(--on-group); font-weight: 800; border-bottom: 1px solid color-mix(in srgb, #000 25%, var(--group-bg)); margin-top: 6px; border-radius: 8px 8px 0 0; border-left: 0; cursor: pointer; }
 .row.group.collapsed { border-radius: 8px; }
@@ -131,7 +131,7 @@ mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: in
 .row.group:hover .more { background: rgba(255,255,255,.16); }
 .row.group.gdone { filter: saturate(.45) brightness(.9); }
 .row.group .badge svg.ic { width: 11px; height: 11px; stroke-width: 3; vertical-align: -1px; margin-right: 3px; }
-.row.group .badge { background: rgba(255,255,255,.2); border-radius: 10px; padding: 1px 8px; font-size: 11px; }
+.row.group .badge { background: rgba(255,255,255,.2); border-radius: 10px; padding: 1px 8px; font-size: 10px; }
 .chev { transition: transform .18s; display: grid; }
 .collapsed .chev { transform: rotate(-90deg); }
 .row.group.drop { outline: 3px solid var(--accent); outline-offset: -3px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -209,12 +209,22 @@ body.quick { background: var(--surface); }
 
 /* Dải "Hôm nay" + hoãn nhanh */
 .strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 12px 2px; }
-.strip .chip { cursor: pointer; font-size: 12px; padding: 3px 10px; }
+.strip .chip { cursor: pointer; font-size: 11px; padding: 3px 10px; }
 .strip .chip.on { background: var(--accent); color: #fff; }
-.strip .overtxt { font-size: 12px; font-weight: 700; color: var(--danger); margin-left: 4px; }
+.strip .overtxt { font-size: 11px; font-weight: 700; color: var(--danger); margin-left: 4px; }
 .strip .snz:hover, .strip .todaychip:hover { filter: brightness(1.1); }
-.row .note { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+.row .note { display: block; font-size: 10.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }
 
 .row .pinmark { color: var(--accent); display: grid; flex: none; }
 .row .pinmark svg.ic { width: 13px; height: 13px; fill: currentColor; }
 .is-desktop .row .more[data-act="menu"] { display: none; } /* desktop: dùng menu chuột phải */
+
+/* Popup Thêm nhanh: chọn group bằng @ */
+.quickbox { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0 10px; overflow: hidden; }
+.qrow { display: flex; align-items: center; gap: 6px; min-height: 56px; }
+.qchip { display: inline-block; background: var(--nav-sel); color: var(--nav-sel-text); font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.qlist { border-top: 1px solid var(--border); padding: 4px 0; overflow-y: auto; flex: 1; }
+.qitem, .qempty { height: 28px; line-height: 28px; padding: 0 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qitem.sel { background: var(--nav-sel); color: var(--nav-sel-text); font-weight: 700; }
+.qempty { color: var(--muted); }
+.qlist[hidden] { display: none; }

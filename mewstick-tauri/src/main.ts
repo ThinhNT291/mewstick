@@ -54,7 +54,7 @@ async function boot(): Promise<void> {
     search: async () => { await platform.showWindow(); app.openSearch(); },
   }).then((r) => { if (r) app.setPinHotkey(r.pin); });
 
-  void platform.onQuickTask((text) => store.addFromText(text));
+  void platform.onQuickTask(({ text, groupId }) => store.addFromText(text, groupId ? { groupId } : undefined));
 }
 
 void boot();

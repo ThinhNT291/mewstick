@@ -61,6 +61,23 @@ async fn open_quick(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Đổi chiều cao popup Thêm nhanh nhưng giữ nguyên mép dưới (popup nằm sát đáy màn hình nên danh sách group mở lên phía trên).
+#[cfg(desktop)]
+#[tauri::command]
+async fn quick_resize(app: AppHandle, height: f64) -> Result<(), String> {
+    use tauri::{PhysicalPosition, PhysicalSize};
+    let Some(w) = app.get_webview_window("quick") else { return Ok(()) };
+    let sf = w.scale_factor().map_err(|e| e.to_string())?;
+    let size = w.outer_size().map_err(|e| e.to_string())?;
+    let pos = w.outer_position().map_err(|e| e.to_string())?;
+    let new_h = (height * sf).round() as u32;
+    if new_h == size.height { return Ok(()); }
+    let bottom = pos.y + size.height as i32;
+    w.set_size(PhysicalSize::new(size.width, new_h)).map_err(|e| e.to_string())?;
+    w.set_position(PhysicalPosition::new(pos.x, bottom - new_h as i32)).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Chấm đỏ báo "có việc tới giờ chưa tick": đổi icon khay + (Windows) icon phủ trên nút taskbar.
 #[cfg(desktop)]
 #[tauri::command]
@@ -105,7 +122,7 @@ pub fn run() {
 
     #[cfg(desktop)]
     {
-        builder = builder.invoke_handler(tauri::generate_handler![load_data, save_data, open_quick, set_badge]);
+        builder = builder.invoke_handler(tauri::generate_handler![load_data, save_data, open_quick, quick_resize, set_badge]);
     }
     #[cfg(not(desktop))]
     {
