@@ -228,3 +228,5 @@ body.quick { background: var(--surface); }
 .qitem.sel { background: var(--nav-sel); color: var(--nav-sel-text); font-weight: 700; }
 .qempty { color: var(--muted); }
 .qlist[hidden] { display: none; }
+.qitem.new { color: var(--accent); font-weight: 700; }
+.qchip.new { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }

@@ -49,3 +49,9 @@
 
 ## Co giãn cửa sổ
 - Đo nội dung bằng offset của dòng, không dùng `window.innerHeight` làm đầu vào của chính nó (tránh vòng lặp); chỉ gọi `setSize` khi lệch > 3px.
+
+## Taskbar/khay vẫn hiện icon cũ sau khi đổi icon
+Icon nút ghim taskbar lấy từ lối tắt đã ghim, và Windows cache icon theo đường dẫn exe. Cách xử lý: bỏ ghim nút cũ, chạy `scripts/reset-icon-cache.ps1`, build lại (`cargo clean -p mewstick` nếu chạy dev), mở lại và ghim lại.
+
+## Menu "Back / Refresh / Save as / Print / More tools"
+Đó là menu chuột phải mặc định của WebView2. Phải `preventDefault` trên `contextmenu` ở mức document (xem `src/lockdown.ts`); menu riêng của app gắn trên danh sách vẫn chạy vì chỉ gọi preventDefault, không chặn lan truyền.
