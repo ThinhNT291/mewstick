@@ -668,7 +668,11 @@ export class App {
       <div class="setrow"><div class="grow">${L("Xuất sao lưu", "Export backup")}<small>${L("Tải về file JSON chứa toàn bộ task (kể cả đã xóa).", "Download a JSON file with all tasks (including deleted).")}</small></div>
         <button class="btn" id="export">${icon("download")}</button></div>
       <div class="setrow"><div class="grow">${L("Nhập dữ liệu", "Import data")}<small>${L("Chọn file sao lưu của bản này, hoặc tasks.json của bản WPF (%AppData%\\Mewstick\\tasks.json). Chỉ thêm các mục chưa có, không ghi đè.", "Pick a backup of this app, or tasks.json from the WPF version (%AppData%\\Mewstick\\tasks.json). Only adds missing items, never overwrites.")}</small></div>
-        <button class="btn" id="import">${L("Chọn file", "Choose file")}</button><input type="file" id="file" accept=".json" hidden /></div>`;
+        <button class="btn" id="import">${L("Chọn file", "Choose file")}</button><input type="file" id="file" accept=".json" hidden /></div>
+      <div class="pagehead" style="margin-top:18px">${L("Giới thiệu", "About")}</div>
+      <div class="about"><img src="${logoUrl}" alt="" /><div><b>Mtask</b> <span class="muted">v${__APP_VERSION__}</span>
+        <div>${L("Phát triển bởi", "Developed by")} <b>ThinhNT</b></div>
+        <div class="selectable">tienthinh036@gmail.com</div></div></div>`;
     $("#s-dark").addEventListener("click", () => this.store.updateSettings({ dark: !s.dark }));
     host.querySelectorAll<HTMLElement>("[data-sort]").forEach((b) => b.addEventListener("click", () => this.store.updateSettings({ sortMode: b.dataset.sort as "priority" | "time" })));
     host.querySelectorAll<HTMLElement>("[data-rb]").forEach((b) => b.addEventListener("click", () => this.store.updateSettings({ remindBefore: Number(b.dataset.rb) })));

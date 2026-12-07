@@ -1,7 +1,11 @@
 import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
+
+const pkg = JSON.parse(readFileSync("./package.json", "utf8"));
 
 // Tauri dev server cần cổng cố định; clearScreen=false để thấy lỗi Rust.
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   clearScreen: false,
   server: {
     port: 1420,

@@ -1,7 +1,8 @@
 [package]
 name = "mewstick"
 version = "2.0.0"
-description = "Mewstick - ghi chú việc cần làm"
+description = "Mtask - ghi chú việc cần làm"
+authors = ["ThinhNT <tienthinh036@gmail.com>"]
 edition = "2021"
 
 [lib]

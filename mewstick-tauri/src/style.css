@@ -230,3 +230,8 @@ body.quick { background: var(--surface); }
 .qlist[hidden] { display: none; }
 .qitem.new { color: var(--accent); font-weight: 700; }
 .qchip.new { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+
+.about { display: flex; gap: 12px; align-items: center; padding: 8px 4px; }
+.about img { width: 40px; height: 40px; }
+.about .muted { color: var(--muted); }
+.selectable { user-select: text; -webkit-user-select: text; color: var(--accent); }
